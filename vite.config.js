@@ -1,0 +1,32 @@
+import { defineConfig, loadEnv } from 'vite'
+
+export default defineConfig(({ mode }) => {
+  const { SITE_ORIGIN } = loadEnv(mode, process.cwd(), '')
+  const origin = new URL(SITE_ORIGIN || 'https://sleep-jetlag.pages.dev')
+  if (!['http:', 'https:'].includes(origin.protocol) || origin.href !== origin.origin + '/') {
+    throw new Error('SITE_ORIGIN must be a site origin, e.g. https://sleep-jetlag.pages.dev')
+  }
+  const home = origin.href
+
+  return {
+    plugins: [{
+      name: 'site-metadata',
+      transformIndexHtml() {
+        return [
+          { tag: 'link', attrs: { rel: 'canonical', href: home }, injectTo: 'head' },
+          { tag: 'meta', attrs: { property: 'og:url', content: home }, injectTo: 'head' },
+        ]
+      },
+      generateBundle() {
+        this.emitFile({
+          type: 'asset', fileName: 'robots.txt',
+          source: `User-agent: *\nAllow: /\nSitemap: ${home}sitemap.xml\n`,
+        })
+        this.emitFile({
+          type: 'asset', fileName: 'sitemap.xml',
+          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${home}</loc></url>\n</urlset>\n`,
+        })
+      },
+    }],
+  }
+})
