@@ -19,7 +19,7 @@ npm run preview
 | 빌드 명령 | `npm run build` |
 | 빌드 출력 디렉터리 | `dist` |
 
-기본 SEO 주소는 프로젝트에 연결된 Pages 주소(`https://sleep-jetlag.pages.dev`)입니다. `pandokso.pages.dev` 같은 새 주소나 대표 도메인을 연결했다면 Pages 빌드 환경 변수 `SITE_ORIGIN`을 그 주소로 설정하세요. 빌드 시 canonical, OG URL, robots.txt, sitemap.xml에 같은 주소가 적용됩니다.
+기본 SEO 주소는 `https://pandokso.pages.dev`입니다. 나중에 `pandokso.com` 같은 대표 도메인을 붙이면 Pages 빌드 환경 변수 `SITE_ORIGIN`을 그 주소로 바꾸세요. 빌드 시 canonical, OG URL, robots.txt, sitemap.xml에 같은 주소가 적용됩니다.
 
 공유 링크 예시 — `/?sleep=08:00&wake=16:00&ts=00:30&tw=08:00&cycle=90&name=@sukkuppi`
 
