@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cityTime, cleanName, defaultTimes, initialTimes, matchCity, normalizeCycle, recommendBedtimes, restoreCycle, restoreName, restoreTimes, returnPlan, shareQuery, signed } from '../src/sleep.js'
+import { cityTime, cleanName, defaultTimes, initialTimes, isShareCancel, matchCity, normalizeCycle, recommendBedtimes, restoreCycle, restoreName, restoreTimes, returnPlan, shareQuery, signed, storyFileName } from '../src/sleep.js'
 
 test('기본 시각은 런던으로 매칭된다', () => {
   const city = matchCity('08:00', '16:00')
@@ -71,6 +71,15 @@ test('목표 취침이 없으면 5사이클 기준으로 시작한다', () => {
   assert.equal(initialTimes('').ts, '00:30')
   assert.equal(initialTimes('?tw=06:00').ts, '22:30')
   assert.equal(initialTimes('?ts=23:30').ts, '23:30')
+})
+
+test('스토리 파일명은 공항 코드를 쓰고 공유 취소를 구분한다', () => {
+  assert.equal(storyFileName('LHR'), 'sleep-jetlag-lhr.png')
+  assert.equal(storyFileName('ICN'), 'sleep-jetlag-icn.png')
+  assert.equal(storyFileName(''), 'sleep-jetlag-icn.png')
+  assert.equal(isShareCancel({ name: 'AbortError' }), true)
+  assert.equal(isShareCancel(new DOMException('denied', 'NotAllowedError')), false)
+  assert.equal(isShareCancel(undefined), false)
 })
 
 test('공유 쿼리는 이름·주기를 담고 그대로 복원된다', () => {

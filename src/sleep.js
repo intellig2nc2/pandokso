@@ -133,6 +133,15 @@ export function matchCity(sleep, wake) {
   return { ...city, midpoint: toTime(Math.floor(midpoint)), duration }
 }
 
+export function storyFileName(airport = 'ICN') {
+  const code = String(airport).toLowerCase().replace(/[^a-z0-9]/g, '')
+  return `sleep-jetlag-${code || 'icn'}.png`
+}
+
+export function isShareCancel(error) {
+  return error?.name === 'AbortError'
+}
+
 export function signed(value) {
   return value < 0 ? `−${Math.abs(value)}` : `+${value}`
 }

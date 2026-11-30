@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './styles.css'
 import {
-  cityTime, cleanName, defaultName, initialTimes, isTime, matchCity,
-  normalizeCycle, recommendBedtimes, restoreCycle, restoreName, returnPlan, shareQuery, signed,
+  cityTime, cleanName, defaultName, initialTimes, isShareCancel, isTime, matchCity,
+  normalizeCycle, recommendBedtimes, restoreCycle, restoreName, returnPlan, shareQuery, signed, storyFileName,
 } from './sleep.js'
 
 const guides = [
@@ -16,6 +16,41 @@ const guides = [
 ]
 
 const barcodePattern = [1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1]
+
+function shareFilesSupported() {
+  if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function' || typeof File !== 'function') return false
+  try {
+    const probe = new File([new Blob([], { type: 'image/png' })], 'sleep-jetlag-icn.png', { type: 'image/png' })
+    return navigator.canShare({ files: [probe] })
+  } catch {
+    return false
+  }
+}
+
+const storyShareable = shareFilesSupported()
+
+function downloadPng(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+async function tryShareStory(blob, fileName) {
+  if (!storyShareable || typeof File !== 'function') return 'unsupported'
+  const file = new File([blob], fileName, { type: 'image/png' })
+  if (!navigator.canShare?.({ files: [file] })) return 'unsupported'
+  try {
+    await navigator.share({ files: [file], title: '수면시차 계산기' })
+    return 'shared'
+  } catch (error) {
+    return isShareCancel(error) ? 'canceled' : 'unsupported'
+  }
+}
 
 function TimeField({ name, label, value, onChange }) {
   return (
@@ -255,15 +290,16 @@ function App() {
       })
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error('PNG export failed')
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `sleep-jetlag-${city.airport.toLowerCase()}.png`
-      document.body.append(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      setNotice('스토리 이미지 다운로드를 시작했어요.')
+      const fileName = storyFileName(city.airport)
+      const outcome = await tryShareStory(blob, fileName)
+      if (outcome === 'shared') {
+        setNotice('스토리를 공유했어요.')
+      } else if (outcome === 'canceled') {
+        setNotice('')
+      } else {
+        downloadPng(blob, fileName)
+        setNotice('스토리 이미지 다운로드를 시작했어요.')
+      }
     } catch {
       setNotice('이미지를 저장하지 못했어요. 다시 시도해 주세요.')
     } finally {
@@ -306,7 +342,8 @@ function App() {
             : <p className="empty-ticket" role="status">수면 시간을 계산할 수 있도록 취침과 기상 시각을 다르게 입력해 주세요.</p>}
           <div className="actions">
             <button className="save" type="button" disabled={saving || city.duration === 0} onClick={saveStory}>
-              <span aria-hidden="true">⇩</span> {saving ? '이미지 만드는 중…' : '스토리 PNG 저장'}
+              <span aria-hidden="true">{storyShareable ? '⇧' : '⇩'}</span>
+              {saving ? '이미지 만드는 중…' : storyShareable ? '스토리 공유 · 저장' : '스토리 PNG 저장'}
             </button>
             <button className="share" type="button" onClick={copyLink}>
               <span aria-hidden="true">↗</span> 링크 복사
@@ -340,7 +377,7 @@ function App() {
       <dialog ref={privacyRef} aria-labelledby="privacy-title">
         <h2 id="privacy-title">개인정보처리방침</h2>
         <p>입력값은 브라우저에서 계산하며, 앱이 입력값을 별도 서버에 전송하거나 저장하지 않습니다. 바꾼 시각과 탑승자 이름·수면주기는 브라우저의 현재 주소와 복사한 공유 링크의 URL 파라미터에 남습니다.</p>
-        <p>공유 링크를 받은 사람은 시각과 탑승자 이름을 볼 수 있습니다. 해당 주소를 열면 파라미터가 호스팅 서버에 전달될 수 있습니다. 스토리 이미지는 브라우저에서 만들어 기기에 저장됩니다.</p>
+        <p>공유 링크를 받은 사람은 시각과 탑승자 이름을 볼 수 있습니다. 해당 주소를 열면 파라미터가 호스팅 서버에 전달될 수 있습니다. 스토리 이미지는 브라우저에서 만들어 기기에 저장하거나, 직접 고른 앱으로만 공유됩니다.</p>
         <form method="dialog"><button type="submit">닫기</button></form>
       </dialog>
 
