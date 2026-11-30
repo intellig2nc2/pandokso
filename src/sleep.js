@@ -122,11 +122,15 @@ export function shareQuery(times, cycle = defaultCycle, name = defaultName) {
   return parts.join('&')
 }
 
+// 한국인의 정상 밤잠(수면 중간점 02:30~04:15)은 시차가 아니라 서울(ICN)로 판정한다.
+export const seoulBand = { start: 150, end: 255 }
+
 export function matchCity(sleep, wake) {
   const start = toMinutes(sleep)
   const duration = wrap(toMinutes(wake) - start)
   const midpoint = wrap(start + duration / 2)
-  const offset = Math.round(9 + (3 - midpoint / 60))
+  const inSeoulBand = midpoint >= seoulBand.start && midpoint <= seoulBand.end
+  const offset = inSeoulBand ? 9 : Math.round(9 + (3 - midpoint / 60))
   const city = cities.reduce((closest, candidate) =>
     Math.abs(candidate.offset - offset) < Math.abs(closest.offset - offset) ? candidate : closest
   )

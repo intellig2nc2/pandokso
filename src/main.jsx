@@ -7,6 +7,7 @@ import {
   cityTime, cleanName, defaultName, initialTimes, isShareCancel, isTime, matchCity,
   normalizeCycle, recommendBedtimes, restoreCycle, restoreName, returnPlan, shareQuery, signed, storyFileName,
 } from './sleep.js'
+import { fareFor } from './fares.js'
 
 const guides = [
   { title: '시차 적응법', text: '도착지 시간에 맞춰 식사와 수면 시간을 정해 보세요. 이동 전부터 일정에 맞춰 잠드는 시각을 조금씩 옮기면 한 번에 바꿔야 하는 폭을 줄일 수 있어요.', source: 'https://www.cdc.gov/yellow-book/hcp/travel-air-sea/jet-lag-disorder.html', credit: 'CDC' },
@@ -65,6 +66,7 @@ function BoardingPass({ city, times, now, name = defaultName }) {
   const verdict = city.airport === 'ICN'
     ? '당신의 몸은 서울 시간에 살고 있어요'
     : `당신의 몸은 이미 ${city.korean}에 삽니다`
+  const fare = city.airport === 'ICN' ? null : fareFor(city.airport)
 
   return (
     <div className="ticket">
@@ -84,6 +86,16 @@ function BoardingPass({ city, times, now, name = defaultName }) {
         </div>
       </div>
       <p className="verdict">{verdict}</p>
+      <div className="fare">
+        {fare ? (
+          <>
+            <p className="fare-line">당신은 이미 약 <strong>{fare.text}</strong>을 벌고 있습니다</p>
+            <p className="fare-note mono">{fare.note}</p>
+          </>
+        ) : (
+          <p className="fare-line">오늘도 한국 시간으로 순항 중</p>
+        )}
+      </div>
       <div className="ticket-stub">
         <dl className="ticket-details">
           <div><dt>현지 시각</dt><dd className="mono">{cityTime(now, city.offset)}</dd></div>

@@ -1,6 +1,59 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cityTime, cleanName, defaultTimes, initialTimes, isShareCancel, matchCity, normalizeCycle, recommendBedtimes, restoreCycle, restoreName, restoreTimes, returnPlan, shareQuery, signed, storyFileName } from '../src/sleep.js'
+import { cityTime, cleanName, defaultTimes, initialTimes, isShareCancel, matchCity, normalizeCycle, recommendBedtimes, restoreCycle, restoreName, restoreTimes, returnPlan, seoulBand, shareQuery, signed, storyFileName } from '../src/sleep.js'
+import { fareData, fareDate, fareFor, formatFare } from '../src/fares.js'
+
+test('한국인의 밤잠(중간점 02:30~04:15)은 서울로 판정한다', () => {
+  assert.equal(seoulBand.start, 150)
+  assert.equal(seoulBand.end, 255)
+  for (const [sleep, wake] of [
+    ['00:00', '07:30'], ['00:00', '08:00'], ['23:00', '07:00'],
+    ['23:30', '06:30'], ['01:00', '07:00'], ['22:30', '06:30'],
+  ]) {
+    const city = matchCity(sleep, wake)
+    assert.equal(city.airport, 'ICN', `${sleep}~${wake}`)
+    assert.equal(city.korean, '서울')
+    assert.equal(city.offset, 9)
+  }
+  assert.equal(matchCity('00:00', '07:30').midpoint, '03:45')
+  assert.equal(matchCity('00:00', '08:00').midpoint, '04:00')
+  assert.equal(matchCity('23:00', '07:00').midpoint, '03:00')
+})
+
+test('밤잠 범위를 벗어난 중간점은 기존 03:00 기준으로 이어진다', () => {
+  for (const [sleep, wake] of [['08:00', '16:00'], ['07:00', '17:00'], ['09:00', '15:00'], ['06:00', '18:00']]) {
+    const city = matchCity(sleep, wake)
+    assert.equal(city.airport, 'LHR', `${sleep}~${wake}`)
+    assert.equal(city.offset, 0)
+    assert.equal(signed(city.offset - 9), '−9')
+  }
+  assert.equal(matchCity('04:00', '12:00').airport, 'DXB')
+  assert.equal(matchCity('05:00', '13:00').airport, 'IST')
+  assert.equal(matchCity('12:00', '20:00').airport, 'SJU')
+  assert.equal(matchCity('20:00', '04:00').airport, 'NAN')
+})
+
+test('항공권 시세는 24개 도시를 모두 덮고 만 원 단위로 표기한다', () => {
+  assert.equal(fareData.currency, 'KRW')
+  assert.equal(fareData.updatedAt, '2026-11-30')
+  assert.equal(fareDate(), '2026.11.30')
+  assert.equal(fareDate('2026-12-07'), '2026.12.07')
+  assert.equal(Object.keys(fareData.fares).length, 24)
+  for (const airport of ['PPG', 'HNL', 'ANC', 'LAX', 'DEN', 'ORD', 'JFK', 'SJU', 'EZE', 'PDL', 'LHR', 'CDG', 'ATH', 'IST', 'DXB', 'KHI', 'DAC', 'BKK', 'SIN', 'ICN', 'NRT', 'SYD', 'NAN', 'CXI']) {
+    assert.equal(typeof fareData.fares[airport], 'number', airport)
+  }
+  assert.equal(formatFare(1280000), '128만 원')
+  assert.equal(formatFare(450000), '45만 원')
+  assert.equal(formatFare(890000), '89만 원')
+  assert.equal(formatFare(0), '')
+  assert.deepEqual(fareFor('LHR'), { amount: 1280000, text: '128만 원', note: 'ICN 왕복 평균 · 2026.11.30 기준' })
+  assert.equal(fareFor('bkk').text, '45만 원')
+  assert.equal(fareFor('ICN'), null)
+  assert.equal(fareFor('XXX'), null)
+  assert.equal(fareFor(undefined), null)
+  assert.equal(matchCity('08:00', '16:00').airport === 'ICN', false)
+  assert.ok(fareFor(matchCity('08:00', '16:00').airport)?.text.endsWith('만 원'))
+})
 
 test('기본 시각은 런던으로 매칭된다', () => {
   const city = matchCity('08:00', '16:00')

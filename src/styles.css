@@ -136,6 +136,10 @@ h2 { font-size: 17px; font-weight: 750; letter-spacing: -.025em; }
   font: 25px/1 "Segoe UI Symbol", sans-serif;
 }
 .verdict { padding-block: 10px 13px; font-size: 16px; font-weight: 720; letter-spacing: -.025em; }
+.fare { padding: 0 17px 13px; }
+.fare-line { font-size: 14px; font-weight: 700; letter-spacing: -.02em; color: #ecdab8; }
+.fare-line strong { color: var(--mint); font-size: 17px; font-weight: 820; letter-spacing: -.03em; }
+.fare-note { margin-top: 3px; font-size: 10.5px; letter-spacing: .015em; color: #a9b2c7; }
 .ticket-stub {
   position: relative;
   isolation: isolate;
@@ -324,6 +328,9 @@ dialog button { display: block; margin: 16px 0 0 auto; min-width: 64px; color: v
 .story .airport-code { font-size: 51px; }
 .story .ticket-details dd { font-size: 13px; }
 .story .ticket-details dd.passenger { font-size: 12px; }
+.story .fare { padding-bottom: 11px; }
+.story .fare-line { font-size: 13.5px; }
+.story .fare-line strong { font-size: 16px; }
 .story-route { margin-top: 24px; text-align: center; letter-spacing: .22em; font-size: 12px; color: var(--muted); }
 .story-route span { color: var(--amber); }
 
@@ -338,6 +345,7 @@ dialog button { display: block; margin: 16px 0 0 auto; min-width: 64px; color: v
   .input-panel { padding-block: 11px 12px; }
   .result .ticket-head { min-height: 43px; }
   .result .verdict { padding-block: 8px 10px; }
+  .result .fare { padding-bottom: 10px; }
   .result .ticket-stub { min-height: 88px; padding-block: 9px 6px; }
   .result .ticket-foot { padding-block: 5px 10px; }
   .plan { padding-block: 12px; }
