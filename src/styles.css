@@ -556,6 +556,8 @@ dialog button { display: block; margin: 16px 0 0 auto; min-width: 64px; color: v
     display: grid;
     grid-template-columns: 248px minmax(0, 1fr);
     align-items: start;
+    max-width: 1120px;
+    margin-inline: auto;
   }
   .nav {
     position: sticky;
@@ -571,15 +573,15 @@ dialog button { display: block; margin: 16px 0 0 auto; min-width: 64px; color: v
     visibility: visible;
   }
   .nav-close, .menu-button, .scrim { display: none; }
-  .site { width: min(520px, calc(100% - 56px)); }
-  .site-header { min-height: 70px; }
-  .hero { padding-block: 30px 1px; }
+  .site { width: min(520px, calc(100% - 56px)); padding-top: 22px; }
+  .site-header { display: none; }
+  .hero { padding-block: 26px 1px; }
   .input-panel { padding: 18px 18px 19px; }
   .city-chips { gap: 6px; }
   .city-chip strong { font-size: 15px; }
   .city-chip span { font-size: 10px; }
 }
 @media (min-width: 1240px) {
-  .app-shell { grid-template-columns: 264px minmax(0, 1fr); }
+  .app-shell { grid-template-columns: 264px minmax(0, 1fr); max-width: 1200px; }
   .site { width: min(544px, calc(100% - 72px)); }
 }
