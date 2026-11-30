@@ -260,8 +260,8 @@ function TravelPass({ plan, travel, now }) {
         <dl className="ticket-details">
           <div><dt>현지 시각</dt><dd className="mono">{cityTime(now, city.offset)}</dd></div>
           <div><dt>서울과 시차</dt><dd>{directionPhrase(diff)}</dd></div>
-          <div><dt>현지 목표</dt><dd className="mono">{travel.targetSleep}-{travel.targetWake}</dd></div>
-          <div><dt>지금 내 리듬</dt><dd className="mono">{travel.homeSleep}-{travel.homeWake}</dd></div>
+          <div><dt>현지 목표 · {city.airport}</dt><dd className="mono">{travel.targetSleep}-{travel.targetWake}</dd></div>
+          <div><dt>내 리듬 · KST</dt><dd className="mono">{travel.homeSleep}-{travel.homeWake}</dd></div>
         </dl>
         <div className="stamp" aria-hidden="true">
           <span>READY</span>
