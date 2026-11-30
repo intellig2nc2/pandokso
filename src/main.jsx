@@ -1,12 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './styles.css'
 import {
-  cityTime, cleanName, defaultName, initialTimes, isShareCancel, isTime, matchCity,
+  cityTime, cleanName, defaultName, describeDuration, initialTimes, isShareCancel, isTime, matchCity,
   normalizeCycle, recommendBedtimes, restoreCycle, restoreName, returnPlan, shareQuery, signed, storyFileName,
 } from './sleep.js'
+import {
+  destinationCities, directionPhrase, findCity, quickCities, restoreTool,
+  restoreTravel, travelPlan, travelQuery,
+} from './travel.js'
 import { fareFor } from './fares.js'
 
 const guides = [
@@ -183,7 +187,202 @@ function ReturnPlan({ times, now, onChange, cycle, cycleText, onCycleInput, onCy
   )
 }
 
+function Sidebar({
+  tool, open, navRef, closeRef, onSelectTool, onGuide, onClose,
+}) {
+  return (
+    <aside id="site-nav" ref={navRef} className={`nav${open ? ' open' : ''}`} aria-label="계산기 메뉴">
+      <div className="nav-head">
+        <span className="nav-brand"><span className="brand-mark" aria-hidden="true">✈</span> SleepJetlag</span>
+        <button type="button" className="nav-close" ref={closeRef} onClick={onClose} aria-label="메뉴 닫기">✕</button>
+      </div>
+      <nav className="nav-list" aria-label="계산기">
+        <p className="nav-label">계산기</p>
+        <button
+          type="button" className="nav-item"
+          aria-current={tool === 'body' ? 'page' : undefined}
+          onClick={() => onSelectTool('body')}
+        >
+          <span className="nav-icon" aria-hidden="true">✦</span>
+          <span className="nav-text"><strong>내 몸 시차 판독</strong><small>수면 보딩패스 · 복귀 플랜</small></span>
+        </button>
+        <button
+          type="button" className="nav-item"
+          aria-current={tool === 'travel' ? 'page' : undefined}
+          onClick={() => onSelectTool('travel')}
+        >
+          <span className="nav-icon" aria-hidden="true">↗</span>
+          <span className="nav-text"><strong>여행 시차 준비</strong><small>23개 도시 · 출국 전 플랜</small></span>
+        </button>
+        <p className="nav-label">더 보기</p>
+        <button type="button" className="nav-item nav-link" onClick={onGuide}>
+          <span className="nav-icon" aria-hidden="true">☰</span>
+          <span className="nav-text"><strong>수면시차 가이드</strong></span>
+        </button>
+      </nav>
+      <div className="nav-foot mono">@sukkuppi · KST 기준</div>
+    </aside>
+  )
+}
+
+function TravelPass({ plan, travel, now }) {
+  const { city } = plan
+  const diff = plan.diff
+  const verdict = diff === 0
+    ? `${city.korean}, 서울과 시차가 없어요`
+    : `서울보다 ${Math.abs(diff)}시간 ${diff < 0 ? '느린' : '빠른'} 도시, ${city.korean}`
+
+  return (
+    <div className="ticket travel-pass">
+      <div className="ticket-head">
+        <span><i className="signal" aria-hidden="true" /> 여행 시차 준비</span>
+        <span className="mono badge">UTC{signed(city.offset)}</span>
+      </div>
+      <div className="ticket-route">
+        <div className="airport">
+          <span className="airport-name mono">SEOUL</span>
+          <strong className="airport-code">ICN</strong>
+        </div>
+        <div className="flight-path" aria-hidden="true"><span>✈</span></div>
+        <div className="airport destination">
+          <span className="airport-name mono">{city.name}</span>
+          <strong className="airport-code">{city.airport}</strong>
+        </div>
+      </div>
+      <p className="verdict">{verdict}</p>
+      <div className="kst-window">
+        <p className="kst-label">현지 리듬에 맞춘 한국 기준 수면</p>
+        <p className="kst-times mono">{plan.sleep} <span aria-hidden="true">→</span> {plan.wake}</p>
+        <p className="kst-note">
+          현지 {travel.targetSleep}~{travel.targetWake}에 맞추려면 한국에서는 {plan.sleep}~{plan.wake}에 자면 돼요 · {describeDuration(plan.duration)}
+        </p>
+      </div>
+      <div className="ticket-stub">
+        <dl className="ticket-details">
+          <div><dt>현지 시각</dt><dd className="mono">{cityTime(now, city.offset)}</dd></div>
+          <div><dt>서울과 시차</dt><dd>{directionPhrase(diff)}</dd></div>
+          <div><dt>현지 목표</dt><dd className="mono">{travel.targetSleep}-{travel.targetWake}</dd></div>
+          <div><dt>지금 내 리듬</dt><dd className="mono">{travel.homeSleep}-{travel.homeWake}</dd></div>
+        </dl>
+        <div className="stamp" aria-hidden="true">
+          <span>READY</span>
+          <strong>{city.airport}</strong>
+          <span>✦</span>
+        </div>
+      </div>
+      <div className="ticket-foot">
+        <div className="barcode" aria-hidden="true">
+          {barcodePattern.map((bar, index) => <i key={index} className={bar ? 'bar' : undefined} />)}
+        </div>
+        <span className="mono">@sukkuppi</span>
+      </div>
+    </div>
+  )
+}
+
+function TravelPlan({ plan }) {
+  const headline = plan.days
+    ? `${plan.shiftText} ${plan.directionLabel} · ${plan.days}일`
+    : '조정 없이 출국해도 돼요'
+  return (
+    <section className="plan travel-plan" aria-labelledby="travel-plan-title">
+      <div className="plan-head">
+        <div className="plan-mark" aria-hidden="true">↗</div>
+        <div>
+          <h2 id="travel-plan-title">출국 전 적응 플랜</h2>
+          <p>{headline}</p>
+        </div>
+      </div>
+      <p className="shift-summary">
+        <strong>{plan.startBefore}</strong>
+        {plan.days ? ` ${plan.dailyText} ${plan.directionLabel}면 출국일에 현지 리듬에 가까워져요.` : ' 지금 수면 시간이 현지 목표와 거의 같아요.'}
+      </p>
+      {plan.days > 0 && (
+        <ol className="timeline">
+          {plan.steps.map((step) => (
+            <li key={step.label}>
+              <span className="timeline-dot" aria-hidden="true" />
+              <div className="step-head">
+                <strong>{step.label}</strong>
+                <time>한국 시간</time>
+                <span className="countdown mono">{step.countdown}</span>
+              </div>
+              <div className="step-times">
+                <span>취침 <strong>{step.bedtime}</strong></span>
+                <span>기상 <strong>{step.wakeTime}</strong></span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {plan.days > 0 && (
+        <p className="plan-note">
+          날짜는 한국 시간 기준이고, 하루 {plan.step}분씩 취침 시각을 옮겨요. 시차 적응 속도는 사람마다 달라서 컨디션에 맞춰 조절하세요.
+        </p>
+      )}
+    </section>
+  )
+}
+
+function TravelCalculator({ travel, onChange, onPickCity, onPickTargetSleep }) {
+  const city = findCity(travel.city)
+  const recommendations = recommendBedtimes(travel.targetWake, 90)
+  return (
+    <>
+      <section className="input-panel travel-panel" aria-labelledby="travel-input-title">
+        <h2 id="travel-input-title">어디로 가시나요?</h2>
+        <label className="city-field">
+          <span>가고 싶은 도시</span>
+          <select name="city" value={travel.city} onChange={onChange}>
+            {destinationCities.map((item) => (
+              <option key={item.airport} value={item.airport}>
+                {item.korean} · {item.airport} (UTC{signed(item.offset)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="city-chips" role="group" aria-label="인기 도시">
+          {quickCities.map((item) => (
+            <button
+              key={item.airport} type="button" className="chip city-chip"
+              aria-pressed={travel.city === item.airport}
+              onClick={() => onPickCity(item.airport)}
+            >
+              <strong>{item.korean}</strong>
+              <span>{item.airport} · {directionPhrase(item.offset - 9)}</span>
+            </button>
+          ))}
+        </div>
+        <p className="field-label">현지에서 맞추고 싶은 시간</p>
+        <div className="time-grid">
+          <TimeField name="targetSleep" label="현지 목표 취침" value={travel.targetSleep} onChange={onChange} />
+          <TimeField name="targetWake" label="현지 목표 기상" value={travel.targetWake} onChange={onChange} />
+        </div>
+        <div className="cycle-chips" role="group" aria-label="90분 수면주기 기준 추천 취침">
+          {recommendations.map(({ cycles, bedtime, duration }) => (
+            <button
+              key={cycles} type="button" className="chip"
+              aria-pressed={travel.targetSleep === bedtime}
+              onClick={() => onPickTargetSleep(bedtime)}
+            >
+              <strong>{bedtime}</strong>
+              <span>{cycles}사이클 · {duration}</span>
+            </button>
+          ))}
+        </div>
+        <p className="field-label">지금 내 한국 수면 시간</p>
+        <div className="time-grid">
+          <TimeField name="homeSleep" label="현재 취침" value={travel.homeSleep} onChange={onChange} />
+          <TimeField name="homeWake" label="현재 기상" value={travel.homeWake} onChange={onChange} />
+        </div>
+        <p className="city-note mono">ICN {signed(9)} · {city.airport} {signed(city.offset)} · {city.korean}</p>
+      </section>
+    </>
+  )
+}
+
 function App() {
+  const [tool, setTool] = useState(() => restoreTool(window.location.search))
   const [times, setTimes] = useState(() => initialTimes(window.location.search))
   const [name, setName] = useState(() => restoreName(window.location.search))
   const [nameText, setNameText] = useState(() => {
@@ -192,6 +391,8 @@ function App() {
   })
   const [cycle, setCycle] = useState(() => restoreCycle(window.location.search))
   const [cycleText, setCycleText] = useState(() => String(restoreCycle(window.location.search)))
+  const [travel, setTravel] = useState(() => restoreTravel(window.location.search))
+  const [navOpen, setNavOpen] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const [saving, setSaving] = useState(false)
   const [story, setStory] = useState(null)
@@ -199,7 +400,11 @@ function App() {
   const [shareUrl, setShareUrl] = useState('')
   const storyRef = useRef(null)
   const privacyRef = useRef(null)
+  const menuRef = useRef(null)
+  const navRef = useRef(null)
+  const closeRef = useRef(null)
   const city = matchCity(times.sleep, times.wake)
+  const plan = useMemo(() => travelPlan(travel), [travel])
 
   useEffect(() => {
     const tick = () => setNow(new Date())
@@ -208,11 +413,14 @@ function App() {
       const search = window.location.search
       const passenger = restoreName(search)
       const minutes = restoreCycle(search)
+      setTool(restoreTool(search))
+      setTravel(restoreTravel(search))
       setTimes(initialTimes(search))
       setName(passenger)
       setNameText(passenger === defaultName ? '' : passenger)
       setCycle(minutes)
       setCycleText(String(minutes))
+      setNavOpen(false)
     }
     window.addEventListener('popstate', restore)
     document.addEventListener('visibilitychange', tick)
@@ -223,12 +431,73 @@ function App() {
     }
   }, [])
 
-  function syncUrl(patch = {}) {
+  useEffect(() => {
+    if (!navOpen) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        setNavOpen(false)
+        menuRef.current?.focus()
+      }
+    }
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previous
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [navOpen])
+
+  useEffect(() => {
+    if (!navOpen) return undefined
+    closeRef.current?.focus()
+    return undefined
+  }, [navOpen])
+
+  function queryFor(next = {}) {
+    const nextTool = next.tool ?? tool
+    if (nextTool === 'travel') return travelQuery(next.travel ?? travel)
+    return shareQuery(next.times ?? times, next.cycle ?? cycle, next.name ?? name)
+  }
+
+  function syncUrl(patch = {}, push = false) {
     const url = new URL(window.location.href)
-    url.search = shareQuery(patch.times ?? times, patch.cycle ?? cycle, patch.name ?? name)
-    window.history.replaceState(null, '', url)
+    url.search = queryFor(patch)
+    if (push) window.history.pushState(null, '', url)
+    else window.history.replaceState(null, '', url)
     setShareUrl('')
     setNotice('')
+  }
+
+  function selectTool(next) {
+    if (next === tool) {
+      setNavOpen(false)
+      window.scrollTo({ top: 0 })
+      return
+    }
+    setTool(next)
+    setNavOpen(false)
+    syncUrl({ tool: next }, true)
+    window.scrollTo({ top: 0 })
+  }
+
+  function openNav() {
+    setNavOpen(true)
+  }
+
+  function closeNav() {
+    setNavOpen(false)
+    menuRef.current?.focus()
+  }
+
+  function goGuide() {
+    setNavOpen(false)
+    const target = document.getElementById('guide-title')
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      target.setAttribute('tabindex', '-1')
+      target.focus({ preventScroll: true })
+    }
   }
 
   function updateTime(event) {
@@ -237,6 +506,26 @@ function App() {
     const next = { ...times, [key]: value }
     setTimes(next)
     syncUrl({ times: next })
+  }
+
+  function updateTravel(event) {
+    const { name: key, value } = event.currentTarget
+    if (key !== 'city' && !isTime(value)) return
+    const next = { ...travel, [key]: value }
+    setTravel(next)
+    syncUrl({ tool: 'travel', travel: next })
+  }
+
+  function pickCity(airport) {
+    const next = { ...travel, city: airport }
+    setTravel(next)
+    syncUrl({ tool: 'travel', travel: next })
+  }
+
+  function pickTargetSleep(bedtime) {
+    const next = { ...travel, targetSleep: bedtime }
+    setTravel(next)
+    syncUrl({ tool: 'travel', travel: next })
   }
 
   function updatePassenger(event) {
@@ -276,15 +565,20 @@ function App() {
     syncUrl({ times: next })
   }
 
-  async function copyLink() {
+  function shareHref() {
     const url = new URL(window.location.pathname, window.location.origin)
-    url.search = shareQuery(times, cycle, name)
+    url.search = queryFor()
+    return url.href
+  }
+
+  async function copyLink() {
+    const href = shareHref()
     try {
-      await navigator.clipboard.writeText(url.href)
+      await navigator.clipboard.writeText(href)
       setShareUrl('')
       setNotice('공유 링크를 복사했어요.')
     } catch {
-      setShareUrl(url.href)
+      setShareUrl(href)
       setNotice('아래의 공유 링크를 복사해 주세요.')
     }
   }
@@ -321,74 +615,120 @@ function App() {
   }
 
   return (
-    <div className="site">
-      <header className="site-header">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">✈</span> SleepJetlag</div>
-        <span className="mono header-code">ICN <span aria-hidden="true">↗</span> KST</span>
-      </header>
-      <main>
-        <section className="hero" aria-labelledby="page-title" data-enter>
-          <h1 id="page-title">수면시차 계산기</h1>
-          <p>내 몸은 지금 어느 시간대에 있을까?</p>
-        </section>
+    <div className={`app-shell${navOpen ? ' nav-open' : ''}`}>
+      <Sidebar
+        tool={tool} open={navOpen} navRef={navRef} closeRef={closeRef}
+        onSelectTool={selectTool} onGuide={goGuide} onClose={closeNav}
+      />
+      {navOpen && <button type="button" className="scrim" aria-label="메뉴 닫기" onClick={closeNav} />}
+      <div className="site">
+        <header className="site-header">
+          <button
+            type="button" className="menu-button" ref={menuRef}
+            aria-controls="site-nav" aria-expanded={navOpen} onClick={openNav}
+          >
+            <span aria-hidden="true">☰</span><span className="sr-only">메뉴 열기</span>
+          </button>
+          <div className="brand"><span className="brand-mark" aria-hidden="true">✈</span> SleepJetlag</div>
+          <span className="mono header-code">ICN <span aria-hidden="true">↗</span> KST</span>
+        </header>
+        <main id="main">
+          {tool === 'travel' ? (
+            <>
+              <section className="hero" aria-labelledby="page-title" data-enter>
+                <p className="hero-kicker mono">TRAVEL · JET LAG</p>
+                <h1 id="page-title">여행 시차 준비</h1>
+                <p>가고 싶은 도시의 현지 리듬을 한국 시간으로 미리 맞춰 보세요.</p>
+              </section>
 
-        <section className="input-panel" aria-labelledby="input-title">
-          <h2 id="input-title">요즘 수면 시간</h2>
-          <div className="time-grid">
-            <TimeField name="sleep" label="취침" value={times.sleep} onChange={updateTime} />
-            <TimeField name="wake" label="기상" value={times.wake} onChange={updateTime} />
-          </div>
-          <label className="time-field name-field">
-            <span>탑승자 이름 / 아이디 <span className="optional">선택</span></span>
-            <input
-              type="text" name="name" value={nameText} maxLength={16}
-              placeholder="@sukkuppi 또는 닉네임" autoComplete="off" spellCheck={false}
-              onChange={updatePassenger} onBlur={commitPassenger}
-            />
-          </label>
-        </section>
+              <TravelCalculator
+                travel={travel} onChange={updateTravel}
+                onPickCity={pickCity} onPickTargetSleep={pickTargetSleep}
+              />
 
-        <section className="result" aria-label="수면시차 결과">
-          {city.duration > 0
-            ? <BoardingPass city={city} times={times} now={now} name={name} />
-            : <p className="empty-ticket" role="status">수면 시간을 계산할 수 있도록 취침과 기상 시각을 다르게 입력해 주세요.</p>}
-          <div className="actions">
-            <button className="save" type="button" disabled={saving || city.duration === 0} onClick={saveStory}>
-              <span aria-hidden="true">{storyShareable ? '⇧' : '⇩'}</span>
-              {saving ? '이미지 만드는 중…' : storyShareable ? '스토리 공유 · 저장' : '스토리 PNG 저장'}
-            </button>
-            <button className="share" type="button" onClick={copyLink}>
-              <span aria-hidden="true">↗</span> 링크 복사
-            </button>
-          </div>
-          <p className="feedback" role="status">{notice}</p>
-          {shareUrl && <input className="share-url" aria-label="공유 링크" value={shareUrl} readOnly onFocus={(event) => event.currentTarget.select()} />}
-        </section>
+              <section className="result" aria-label="여행 시차 결과">
+                {plan
+                  ? <TravelPass plan={plan} travel={travel} now={now} />
+                  : <p className="empty-ticket" role="status">수면 시간을 계산할 수 있도록 취침과 기상 시각을 다르게 입력해 주세요.</p>}
+                <div className="actions">
+                  <button className="share" type="button" onClick={copyLink}>
+                    <span aria-hidden="true">↗</span> 링크 복사
+                  </button>
+                </div>
+                <p className="feedback" role="status">{notice}</p>
+                {shareUrl && <input className="share-url" aria-label="공유 링크" value={shareUrl} readOnly onFocus={(event) => event.currentTarget.select()} />}
+              </section>
 
-        <ReturnPlan
-          times={times} now={now} onChange={updateTime}
-          cycle={cycle} cycleText={cycleText}
-          onCycleInput={updateCycle} onCycleCommit={commitCycle} onPickBedtime={pickBedtime}
-        />
+              {plan && plan.duration > 0 && <TravelPlan plan={plan} />}
+            </>
+          ) : (
+            <>
+              <section className="hero" aria-labelledby="page-title" data-enter>
+                <h1 id="page-title">수면시차 계산기</h1>
+                <p>내 몸은 지금 어느 시간대에 있을까?</p>
+              </section>
 
-        <section className="guides" aria-labelledby="guide-title">
-          <h2 id="guide-title">수면시차 가이드</h2>
-          {guides.map(({ title, text, source, credit }) => (
-            <details key={title} name="sleep-guides">
-              <summary>{title}</summary>
-              <p>{text} <a href={source} target="_blank" rel="noreferrer">{credit} 자료</a></p>
-            </details>
-          ))}
-        </section>
-      </main>
+              <section className="input-panel" aria-labelledby="input-title">
+                <h2 id="input-title">요즘 수면 시간</h2>
+                <div className="time-grid">
+                  <TimeField name="sleep" label="취침" value={times.sleep} onChange={updateTime} />
+                  <TimeField name="wake" label="기상" value={times.wake} onChange={updateTime} />
+                </div>
+                <label className="time-field name-field">
+                  <span>탑승자 이름 / 아이디 <span className="optional">선택</span></span>
+                  <input
+                    type="text" name="name" value={nameText} maxLength={16}
+                    placeholder="@sukkuppi 또는 닉네임" autoComplete="off" spellCheck={false}
+                    onChange={updatePassenger} onBlur={commitPassenger}
+                  />
+                </label>
+              </section>
 
-      <footer className="site-footer">
-        <span>SleepJetlag · 표준 UTC 오프셋 기준</span>
-        <button type="button" onClick={() => privacyRef.current.showModal()}>개인정보처리방침</button>
-      </footer>
+              <section className="result" aria-label="수면시차 결과">
+                {city.duration > 0
+                  ? <BoardingPass city={city} times={times} now={now} name={name} />
+                  : <p className="empty-ticket" role="status">수면 시간을 계산할 수 있도록 취침과 기상 시각을 다르게 입력해 주세요.</p>}
+                <div className="actions">
+                  <button className="save" type="button" disabled={saving || city.duration === 0} onClick={saveStory}>
+                    <span aria-hidden="true">{storyShareable ? '⇧' : '⇩'}</span>
+                    {saving ? '이미지 만드는 중…' : storyShareable ? '스토리 공유 · 저장' : '스토리 PNG 저장'}
+                  </button>
+                  <button className="share" type="button" onClick={copyLink}>
+                    <span aria-hidden="true">↗</span> 링크 복사
+                  </button>
+                </div>
+                <p className="feedback" role="status">{notice}</p>
+                {shareUrl && <input className="share-url" aria-label="공유 링크" value={shareUrl} readOnly onFocus={(event) => event.currentTarget.select()} />}
+              </section>
+
+              <ReturnPlan
+                times={times} now={now} onChange={updateTime}
+                cycle={cycle} cycleText={cycleText}
+                onCycleInput={updateCycle} onCycleCommit={commitCycle} onPickBedtime={pickBedtime}
+              />
+            </>
+          )}
+
+          <section className="guides" aria-labelledby="guide-title">
+            <h2 id="guide-title">수면시차 가이드</h2>
+            {guides.map(({ title, text, source, credit }) => (
+              <details key={title} name="sleep-guides">
+                <summary>{title}</summary>
+                <p>{text} <a href={source} target="_blank" rel="noreferrer">{credit} 자료</a></p>
+              </details>
+            ))}
+          </section>
+        </main>
+
+        <footer className="site-footer">
+          <span>SleepJetlag · 표준 UTC 오프셋 기준</span>
+          <button type="button" onClick={() => privacyRef.current.showModal()}>개인정보처리방침</button>
+        </footer>
+      </div>
+
       <dialog ref={privacyRef} aria-labelledby="privacy-title">
         <h2 id="privacy-title">개인정보처리방침</h2>
-        <p>입력값은 브라우저에서 계산하며, 앱이 입력값을 별도 서버에 전송하거나 저장하지 않습니다. 바꾼 시각과 탑승자 이름·수면주기는 브라우저의 현재 주소와 복사한 공유 링크의 URL 파라미터에 남습니다.</p>
+        <p>입력값은 브라우저에서 계산하며, 앱이 입력값을 별도 서버에 전송하거나 저장하지 않습니다. 바꾼 시각과 탑승자 이름·수면주기, 선택한 도시는 브라우저의 현재 주소와 복사한 공유 링크의 URL 파라미터에 남습니다.</p>
         <p>공유 링크를 받은 사람은 시각과 탑승자 이름을 볼 수 있습니다. 해당 주소를 열면 파라미터가 호스팅 서버에 전달될 수 있습니다. 스토리 이미지는 브라우저에서 만들어 기기에 저장하거나, 직접 고른 앱으로만 공유됩니다.</p>
         <form method="dialog"><button type="submit">닫기</button></form>
       </dialog>

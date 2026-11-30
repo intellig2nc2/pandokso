@@ -1,6 +1,6 @@
 export const defaultTimes = { sleep: '08:00', wake: '16:00', ts: '00:00', tw: '08:00' }
 
-const cities = [
+export const cities = [
   [-11, 'PPG', 'PAGO PAGO', '파고파고'],
   [-10, 'HNL', 'HONOLULU', '호놀룰루'],
   [-9, 'ANC', 'ANCHORAGE', '앵커리지'],
