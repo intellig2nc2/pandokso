@@ -89,6 +89,7 @@ export function travelPlan({ city, targetSleep, targetWake, homeSleep, homeWake 
   const step = days ? Math.max(1, Math.round(size / days)) : 0
   const direction = delta > 0 ? 'delay' : delta < 0 ? 'advance' : 'none'
   const directionLabel = direction === 'delay' ? '미루기' : direction === 'advance' ? '앞당기기' : '그대로'
+  const directionVerb = direction === 'delay' ? '미루' : direction === 'advance' ? '앞당기' : ''
 
   const steps = days
     ? [
@@ -119,6 +120,7 @@ export function travelPlan({ city, targetSleep, targetWake, homeSleep, homeWake 
     step,
     direction,
     directionLabel,
+    directionVerb,
     shiftText: size ? shiftLabel(size) : '',
     dailyText: step ? `하루 ${shiftLabel(step)}씩` : '',
     startBefore: days ? `출국 ${days}일 전부터` : '이미 현지 리듬과 같아요',

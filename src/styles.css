@@ -383,6 +383,7 @@ h2 { font-size: 17px; font-weight: 750; letter-spacing: -.025em; }
 .empty-ticket { padding: 18px; border: 1px dashed #896b47; border-radius: 14px; color: #f8ce86; }
 
 .actions { display: grid; grid-template-columns: 1.45fr 1fr; gap: 8px; margin-top: 9px; }
+.actions.single { grid-template-columns: 1fr; }
 button {
   min-height: 44px;
   border: 1px solid transparent;

@@ -59,6 +59,7 @@ test('출국 전 플랜은 3단계로 하루 45~60분씩 옮긴다', () => {
   assert.equal(plan.step, 60)
   assert.equal(plan.direction, 'delay')
   assert.equal(plan.directionLabel, '미루기')
+  assert.equal(plan.directionVerb, '미루')
   assert.equal(plan.shiftText, '9시간')
   assert.equal(plan.dailyText, '하루 1시간씩')
   assert.equal(plan.startBefore, '출국 9일 전부터')
@@ -95,6 +96,7 @@ test('플랜은 가장 짧은 방향을 고르고 수면 길이를 유지한다'
   assert.equal(wrapped.sleep, '20:00')
   assert.equal(wrapped.delta, -240)
   assert.equal(wrapped.directionLabel, '앞당기기')
+  assert.equal(wrapped.directionVerb, '앞당기')
 
   for (const plan of [west, wrapped]) {
     const minutes = plan.steps.map(({ bedtime, wakeTime }) =>
@@ -111,6 +113,7 @@ test('이미 현지 리듬과 같으면 조정 단계가 없다', () => {
   assert.deepEqual(plan.steps, [])
   assert.equal(plan.startBefore, '이미 현지 리듬과 같아요')
   assert.equal(plan.shiftText, '')
+  assert.equal(plan.directionVerb, '')
   assert.equal(travelPlan({ city: 'LHR', targetSleep: '00:00', targetWake: '00:00', ...home }), null)
   assert.equal(travelPlan({ city: 'LHR', targetSleep: '00:00', targetWake: '07:30', homeSleep: '01:00', homeWake: '01:00' }), null)
 })

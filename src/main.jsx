@@ -253,9 +253,8 @@ function TravelPass({ plan, travel, now }) {
       <div className="kst-window">
         <p className="kst-label">현지 리듬에 맞춘 한국 기준 수면</p>
         <p className="kst-times mono">{plan.sleep} <span aria-hidden="true">→</span> {plan.wake}</p>
-        <p className="kst-note">
-          현지 {travel.targetSleep}~{travel.targetWake}에 맞추려면 한국에서는 {plan.sleep}~{plan.wake}에 자면 돼요 · {describeDuration(plan.duration)}
-        </p>
+        <p className="kst-note">현지 {travel.targetSleep}~{travel.targetWake} · {describeDuration(plan.duration)} 수면</p>
+        <p className="kst-note">한국에서 이 시간에 자고 일어나면 같은 리듬이 돼요</p>
       </div>
       <div className="ticket-stub">
         <dl className="ticket-details">
@@ -295,7 +294,7 @@ function TravelPlan({ plan }) {
       </div>
       <p className="shift-summary">
         <strong>{plan.startBefore}</strong>
-        {plan.days ? ` ${plan.dailyText} ${plan.directionLabel}면 출국일에 현지 리듬에 가까워져요.` : ' 지금 수면 시간이 현지 목표와 거의 같아요.'}
+        {plan.days ? ` ${plan.dailyText} ${plan.directionVerb}면 출국일에 현지 리듬에 가까워져요.` : ' 지금 수면 시간이 현지 목표와 거의 같아요.'}
       </p>
       {plan.days > 0 && (
         <ol className="timeline">
@@ -304,7 +303,6 @@ function TravelPlan({ plan }) {
               <span className="timeline-dot" aria-hidden="true" />
               <div className="step-head">
                 <strong>{step.label}</strong>
-                <time>한국 시간</time>
                 <span className="countdown mono">{step.countdown}</span>
               </div>
               <div className="step-times">
@@ -349,7 +347,7 @@ function TravelCalculator({ travel, onChange, onPickCity, onPickTargetSleep }) {
               onClick={() => onPickCity(item.airport)}
             >
               <strong>{item.korean}</strong>
-              <span>{item.airport} · {directionPhrase(item.offset - 9)}</span>
+              <span>{item.offset === 9 ? '시차 없음' : `${signed(item.offset - 9)}시간`}</span>
             </button>
           ))}
         </div>
@@ -650,7 +648,7 @@ function App() {
                 {plan
                   ? <TravelPass plan={plan} travel={travel} now={now} />
                   : <p className="empty-ticket" role="status">수면 시간을 계산할 수 있도록 취침과 기상 시각을 다르게 입력해 주세요.</p>}
-                <div className="actions">
+                <div className="actions single">
                   <button className="share" type="button" onClick={copyLink}>
                     <span aria-hidden="true">↗</span> 링크 복사
                   </button>
