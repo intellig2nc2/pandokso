@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cityTime, cleanName, defaultTimes, initialTimes, isShareCancel, matchCity, normalizeCycle, recommendBedtimes, restoreCycle, restoreName, restoreTimes, returnPlan, seoulBand, shareQuery, signed, storyFileName } from '../src/sleep.js'
+import { bedtimeFor, cityTime, cleanName, cycleChoices, cyclesFor, defaultTimes, initialCycles, initialTimes, isShareCancel, matchCity, normalizeCycle, recommendBedtimes, restoreCycle, restoreName, restoreTimes, returnPlan, seoulBand, shareQuery, signed, storyFileName, withBedtime } from '../src/sleep.js'
 import { fareData, fareDate, fareFor, formatFare } from '../src/fares.js'
 
 test('한국인의 밤잠(중간점 02:30~04:15)은 서울로 판정한다', () => {
@@ -126,6 +126,50 @@ test('목표 취침이 없으면 5사이클 기준으로 시작한다', () => {
   assert.equal(initialTimes('?ts=23:30').ts, '23:30')
 })
 
+test('목표 기상만 있으면 저장된 수면주기로 취침 시각을 계산한다', () => {
+  assert.equal(initialTimes('?tw=07:00&cycle=100').ts, '22:40')
+  assert.equal(initialTimes('?tw=07:00&cycle=75').ts, '00:45')
+  assert.equal(initialTimes('?tw=07:00&ts=22:00&cycle=100').ts, '22:00')
+})
+
+test('목표 기상과 주기·사이클 수로 취침 시각을 정한다', () => {
+  assert.deepEqual(cycleChoices, [6, 5, 4])
+  assert.equal(bedtimeFor('07:00', 90, 6), '22:00')
+  assert.equal(bedtimeFor('07:00', 90, 5), '23:30')
+  assert.equal(bedtimeFor('07:00', 90, 4), '01:00')
+  assert.equal(bedtimeFor('07:00', 100, 5), '22:40')
+  assert.equal(bedtimeFor('07:00', '100', '5'), '22:40')
+  assert.equal(bedtimeFor('00:30', 90, 5), '17:00')
+  assert.equal(bedtimeFor('07:00', 200, 6), '22:00')
+  assert.equal(bedtimeFor('07:00', 90, 9), '23:30')
+  assert.equal(bedtimeFor('24:00', 90, 5), null)
+  assert.equal(bedtimeFor(undefined, 90, 5), null)
+})
+
+test('저장된 취침 시각에서 선택된 사이클 수를 되뚨린다', () => {
+  assert.equal(cyclesFor('22:00', '07:00', 90), 6)
+  assert.equal(cyclesFor('23:30', '07:00', 90), 5)
+  assert.equal(cyclesFor('01:00', '07:00', 90), 4)
+  assert.equal(cyclesFor('22:40', '07:00', 100), 5)
+  assert.equal(cyclesFor('23:00', '07:00', 90), 5)
+  assert.equal(cyclesFor('00:30', '', 90), 5)
+  assert.equal(initialCycles(''), 5)
+  assert.equal(initialCycles('?tw=07:00'), 5)
+  assert.equal(initialCycles('?tw=07:00&ts=22:00'), 6)
+  assert.equal(initialCycles('?tw=07:00&ts=01:00&cycle=90'), 4)
+  assert.equal(initialCycles('?tw=07:00&ts=22:40&cycle=100'), 5)
+})
+
+test('목표 기상이나 주기가 바뀌면 고른 사이클로 취침을 다시 계산한다', () => {
+  const times = { sleep: '08:00', wake: '16:00', ts: '01:00', tw: '07:00' }
+  assert.equal(withBedtime(times, 6, 90).ts, '22:00')
+  assert.equal(withBedtime(times, 4, 90).ts, '01:00')
+  assert.equal(withBedtime({ ...times, tw: '06:30' }, 6, 90).ts, '21:30')
+  assert.equal(withBedtime({ ...times, tw: '06:30' }, 5, 100).ts, '22:10')
+  assert.equal(withBedtime(times, 6, 90).sleep, '08:00')
+  assert.equal(withBedtime(times, 6, 90).tw, '07:00')
+})
+
 test('스토리 파일명은 공항 코드를 쓰고 공유 취소를 구분한다', () => {
   assert.equal(storyFileName('LHR'), 'pandokso-lhr.png')
   assert.equal(storyFileName('ICN'), 'pandokso-icn.png')
@@ -143,4 +187,13 @@ test('공유 쿼리는 이름·주기를 담고 그대로 복원된다', () => {
   assert.equal(restoreCycle('?' + query), 75)
   assert.equal(restoreName('?' + query), '@moon')
   assert.equal(shareQuery(defaultTimes), 'sleep=08:00&wake=16:00&ts=00:00&tw=08:00&cycle=90')
+})
+
+test('공유 링크는 자동 계산된 취침을 닮고 사이클도 되살렸다', () => {
+  const times = withBedtime({ sleep: '23:00', wake: '07:00', ts: '00:00', tw: '07:00' }, 6, 90)
+  const query = shareQuery(times, 90, '@moon')
+  assert.equal(query, 'sleep=23:00&wake=07:00&ts=22:00&tw=07:00&cycle=90&name=%40moon')
+  assert.deepEqual(restoreTimes('?' + query), times)
+  assert.equal(initialCycles('?' + query), 6)
+  assert.equal(initialTimes('?' + query).ts, '22:00')
 })

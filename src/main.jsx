@@ -4,8 +4,9 @@ import { createRoot } from 'react-dom/client'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './styles.css'
 import {
-  cityTime, cleanName, defaultName, describeDuration, initialTimes, isShareCancel, isTime, matchCity,
+  cityTime, cleanName, defaultName, describeDuration, initialCycles, initialTimes, isShareCancel, isTime, matchCity,
   normalizeCycle, recommendBedtimes, restoreCycle, restoreName, returnPlan, shareQuery, signed, storyFileName,
+  withBedtime,
 } from './sleep.js'
 import {
   destinationCities, directionPhrase, findCity, quickCities,
@@ -121,7 +122,7 @@ function BoardingPass({ city, times, now, name = defaultName }) {
   )
 }
 
-function ReturnPlan({ times, now, onChange, cycle, cycleText, onCycleInput, onCycleCommit, onPickBedtime }) {
+function ReturnPlan({ times, now, onChange, cycle, cycleText, cycles, onCycleInput, onCycleCommit, onPickCycles }) {
   const { days, steps } = returnPlan(times, now)
   const headline = days > 7 ? '지금은 시차 적응 중' : days ? `목표까지 ${days}일` : '목표 시간에 도착했어요'
   const recommendations = recommendBedtimes(times.tw, cycle)
@@ -134,10 +135,10 @@ function ReturnPlan({ times, now, onChange, cycle, cycleText, onCycleInput, onCy
           <p>{headline}</p>
         </div>
       </div>
-      <div className="time-grid">
-        <TimeField name="ts" label="목표 취침" value={times.ts} onChange={onChange} />
+      <div className="time-grid one plan-time">
         <TimeField name="tw" label="목표 기상" value={times.tw} onChange={onChange} />
       </div>
+      <p className="plan-time-note">취침 시각은 목표 기상과 아래 수면주기로 자동으로 정해져요.</p>
       <div className="cycle-controls">
         <div className="cycle-head">
           <label className="cycle-field">
@@ -151,14 +152,14 @@ function ReturnPlan({ times, now, onChange, cycle, cycleText, onCycleInput, onCy
           <p id="cycle-hint" className="cycle-hint">목표 기상 {times.tw} 기준</p>
         </div>
         <div className="cycle-chips" role="group" aria-label="추천 취침 시각">
-          {recommendations.map(({ cycles, bedtime, duration }) => (
+          {recommendations.map(({ cycles: count, bedtime, duration }) => (
             <button
-              key={cycles} type="button" className="chip"
-              aria-pressed={times.ts === bedtime}
-              onClick={() => onPickBedtime(bedtime)}
+              key={count} type="button" className="chip"
+              aria-pressed={cycles === count}
+              onClick={() => onPickCycles(count)}
             >
               <strong>{bedtime}</strong>
-              <span>{cycles}사이클 · {duration}</span>
+              <span>{count}사이클 · {duration}</span>
             </button>
           ))}
         </div>
@@ -420,6 +421,7 @@ function App() {
   })
   const [cycle, setCycle] = useState(() => restoreCycle(window.location.search))
   const [cycleText, setCycleText] = useState(() => String(restoreCycle(window.location.search)))
+  const [cycles, setCycles] = useState(() => initialCycles(window.location.search))
   const [travel, setTravel] = useState(() => restoreTravel(window.location.search))
   const [calc, setCalc] = useState(() => restoreCalcs(window.location.search))
   const [navOpen, setNavOpen] = useState(false)
@@ -451,6 +453,7 @@ function App() {
       setNameText(passenger === defaultName ? '' : passenger)
       setCycle(minutes)
       setCycleText(String(minutes))
+      setCycles(initialCycles(search))
       setNavOpen(false)
     }
     window.addEventListener('popstate', restore)
@@ -539,7 +542,9 @@ function App() {
   function updateTime(event) {
     const { name: key, value } = event.currentTarget
     if (!isTime(value)) return
-    const next = { ...times, [key]: value }
+    const base = { ...times, [key]: value }
+    // 목표 기상만 직접 받고, 취침은 고른 사이클 수로 자동 계산한다.
+    const next = key === 'tw' ? withBedtime(base, cycles, cycle) : base
     setTimes(next)
     syncUrl({ times: next })
   }
@@ -607,20 +612,25 @@ function App() {
     const raw = event.currentTarget.value
     setCycleText(raw)
     if (!raw.trim()) return
-    const next = normalizeCycle(raw)
-    setCycle(next)
-    syncUrl({ cycle: next })
+    const nextCycle = normalizeCycle(raw)
+    const next = withBedtime(times, cycles, nextCycle)
+    setCycle(nextCycle)
+    setTimes(next)
+    syncUrl({ times: next, cycle: nextCycle })
   }
 
   function commitCycle() {
-    const next = normalizeCycle(cycleText)
-    setCycle(next)
-    setCycleText(String(next))
-    syncUrl({ cycle: next })
+    const nextCycle = normalizeCycle(cycleText)
+    const next = withBedtime(times, cycles, nextCycle)
+    setCycle(nextCycle)
+    setCycleText(String(nextCycle))
+    setTimes(next)
+    syncUrl({ times: next, cycle: nextCycle })
   }
 
-  function pickBedtime(bedtime) {
-    const next = { ...times, ts: bedtime }
+  function pickCycles(count) {
+    const next = withBedtime(times, count, cycle)
+    setCycles(count)
     setTimes(next)
     syncUrl({ times: next })
   }
@@ -772,8 +782,8 @@ function App() {
 
               <ReturnPlan
                 times={times} now={now} onChange={updateTime}
-                cycle={cycle} cycleText={cycleText}
-                onCycleInput={updateCycle} onCycleCommit={commitCycle} onPickBedtime={pickBedtime}
+                cycle={cycle} cycleText={cycleText} cycles={cycles}
+                onCycleInput={updateCycle} onCycleCommit={commitCycle} onPickCycles={pickCycles}
               />
             </>
           )}

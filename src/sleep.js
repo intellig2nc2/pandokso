@@ -90,23 +90,52 @@ export function describeDuration(minutes) {
   return rest ? `${hours}시간 ${rest}분` : `${hours}시간`
 }
 
+export const cycleChoices = [6, 5, 4]
+export const defaultCycles = 5
+
 export function recommendBedtimes(wake, cycle = defaultCycle) {
   if (!isTime(wake)) return []
   const step = normalizeCycle(cycle)
   const end = toMinutes(wake)
-  return [6, 5, 4].map((cycles) => {
+  return cycleChoices.map((cycles) => {
     const minutes = cycles * step
     return { cycles, minutes, bedtime: toTime(end - minutes), duration: describeDuration(minutes) }
   })
 }
 
+// 목표 기상과 수면주기·사이클 수로 취침 시각을 정한다. 사용자는 기상 시각만 입력한다.
+export function bedtimeFor(wake, cycle = defaultCycle, cycles = defaultCycles) {
+  if (!isTime(wake)) return null
+  const count = cycleChoices.includes(Number(cycles)) ? Number(cycles) : defaultCycles
+  return toTime(toMinutes(wake) - count * normalizeCycle(cycle))
+}
+
+// 저장된 취침 시각이 몇 사이클에 해당하는지 되돌려 사이클 칩 선택을 복원한다.
+export function cyclesFor(bedtime, wake, cycle = defaultCycle) {
+  if (!isTime(bedtime) || !isTime(wake)) return defaultCycles
+  const step = normalizeCycle(cycle)
+  const minutes = wrap(toMinutes(wake) - toMinutes(bedtime))
+  const count = minutes / step
+  return cycleChoices.includes(count) ? count : defaultCycles
+}
+
 export function initialTimes(search) {
   const times = restoreTimes(search)
   if (!isTime(new URLSearchParams(search).get('ts'))) {
-    const [five] = recommendBedtimes(times.tw).filter(({ cycles }) => cycles === 5)
-    if (five) times.ts = five.bedtime
+    const bedtime = bedtimeFor(times.tw, restoreCycle(search))
+    if (bedtime) times.ts = bedtime
   }
   return times
+}
+
+export function initialCycles(search) {
+  const times = initialTimes(search)
+  return cyclesFor(times.ts, times.tw, restoreCycle(search))
+}
+
+export function withBedtime(times, cycles = defaultCycles, cycle = defaultCycle) {
+  const bedtime = bedtimeFor(times.tw, cycle, cycles)
+  return bedtime ? { ...times, ts: bedtime } : { ...times }
 }
 
 export function shareQuery(times, cycle = defaultCycle, name = defaultName) {

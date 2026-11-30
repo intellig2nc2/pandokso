@@ -420,6 +420,8 @@ button:disabled { cursor: default; opacity: .6; }
 .plan-head p { margin-top: 2px; color: #b6cbc9; font-size: 13px; }
 .plan .time-field { border-color: #305253; background: #11272f; }
 .plan .time-field:focus-within { border-color: var(--mint); }
+.plan .time-grid.one.plan-time { grid-template-columns: minmax(0, 220px); }
+.plan-time-note { margin-top: 7px; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .cycle-controls { display: grid; gap: 8px; margin-top: 10px; margin-bottom: 4px; padding-top: 10px; border-top: 1px dashed #305253; }
 .cycle-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cycle-field { display: flex; align-items: center; gap: 6px; color: #b6cbc9; font-size: 12px; font-weight: 650; }
