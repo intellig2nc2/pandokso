@@ -22,6 +22,11 @@ const guides = [
 
 const barcodePattern = [1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1]
 
+const series = {
+  body: { name: '수면시차 계산기', no: '01', icon: '✦', sub: '내 몸 시차 판독 · 복귀 플랜' },
+  travel: { name: '여행 시차 준비', no: '02', icon: '↗', sub: '23개 도시 · 출국 전 플랜' },
+}
+
 function shareFilesSupported() {
   if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function' || typeof File !== 'function') return false
   try {
@@ -50,7 +55,7 @@ async function tryShareStory(blob, fileName) {
   const file = new File([blob], fileName, { type: 'image/png' })
   if (!navigator.canShare?.({ files: [file] })) return 'unsupported'
   try {
-    await navigator.share({ files: [file], title: '판독소 · 수면시차 계산기' })
+    await navigator.share({ files: [file], title: '수면시차 계산기 · 판독소' })
     return 'shared'
   } catch (error) {
     return isShareCancel(error) ? 'canceled' : 'unsupported'
@@ -193,27 +198,28 @@ function Sidebar({
   return (
     <aside id="site-nav" ref={navRef} className={`nav${open ? ' open' : ''}`} aria-label="계산기 메뉴">
       <div className="nav-head">
-        <span className="nav-brand"><span className="brand-mark" aria-hidden="true">✈</span> 판독소</span>
+        <span className="nav-brand">
+          <span className="brand-mark" aria-hidden="true">✈</span>
+          <span className="nav-brand-text">
+            <strong>판독소</strong>
+            <small className="mono">PANDOKSO</small>
+          </span>
+        </span>
         <button type="button" className="nav-close" ref={closeRef} onClick={onClose} aria-label="메뉴 닫기">✕</button>
       </div>
       <nav className="nav-list" aria-label="계산기">
-        <p className="nav-label">계산기</p>
-        <button
-          type="button" className="nav-item"
-          aria-current={tool === 'body' ? 'page' : undefined}
-          onClick={() => onSelectTool('body')}
-        >
-          <span className="nav-icon" aria-hidden="true">✦</span>
-          <span className="nav-text"><strong>내 몸 시차 판독</strong><small>수면 보딩패스 · 복귀 플랜</small></span>
-        </button>
-        <button
-          type="button" className="nav-item"
-          aria-current={tool === 'travel' ? 'page' : undefined}
-          onClick={() => onSelectTool('travel')}
-        >
-          <span className="nav-icon" aria-hidden="true">↗</span>
-          <span className="nav-text"><strong>여행 시차 준비</strong><small>23개 도시 · 출국 전 플랜</small></span>
-        </button>
+        <p className="nav-label">단편 시리즈</p>
+        {Object.entries(series).map(([key, item]) => (
+          <button
+            key={key} type="button" className="nav-item"
+            aria-current={tool === key ? 'page' : undefined}
+            onClick={() => onSelectTool(key)}
+          >
+            <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+            <span className="nav-text"><strong>{item.name}</strong><small>{item.sub}</small></span>
+            <span className="nav-no mono" aria-hidden="true">{item.no}</span>
+          </button>
+        ))}
         <p className="nav-label">더 보기</p>
         <button type="button" className="nav-item nav-link" onClick={onGuide}>
           <span className="nav-icon" aria-hidden="true">☰</span>
@@ -452,6 +458,10 @@ function App() {
     return undefined
   }, [navOpen])
 
+  useEffect(() => {
+    document.title = `${series[tool].name} · 판독소`
+  }, [tool])
+
   function queryFor(next = {}) {
     const nextTool = next.tool ?? tool
     if (nextTool === 'travel') return travelQuery(next.travel ?? travel)
@@ -627,7 +637,10 @@ function App() {
           >
             <span aria-hidden="true">☰</span><span className="sr-only">메뉴 열기</span>
           </button>
-          <div className="brand"><span className="brand-mark" aria-hidden="true">✈</span> 판독소</div>
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">✈</span>
+            <span className="brand-name">{series[tool].name}</span>
+          </div>
           <span className="mono header-code">ICN <span aria-hidden="true">↗</span> KST</span>
         </header>
         <main id="main">
