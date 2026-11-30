@@ -3,7 +3,10 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './styles.css'
-import { cityTime, isTime, matchCity, restoreTimes, returnPlan, signed } from './sleep.js'
+import {
+  cityTime, cleanName, defaultName, initialTimes, isTime, matchCity,
+  normalizeCycle, recommendBedtimes, restoreCycle, restoreName, returnPlan, shareQuery, signed,
+} from './sleep.js'
 
 const guides = [
   { title: '시차 적응법', text: '도착지 시간에 맞춰 식사와 수면 시간을 정해 보세요. 이동 전부터 일정에 맞춰 잠드는 시각을 조금씩 옮기면 한 번에 바꿔야 하는 폭을 줄일 수 있어요.', source: 'https://www.cdc.gov/yellow-book/hcp/travel-air-sea/jet-lag-disorder.html', credit: 'CDC' },
@@ -23,7 +26,7 @@ function TimeField({ name, label, value, onChange }) {
   )
 }
 
-function BoardingPass({ city, times, now }) {
+function BoardingPass({ city, times, now, name = defaultName }) {
   const verdict = city.airport === 'ICN'
     ? '당신의 몸은 서울 시간에 살고 있어요'
     : `당신의 몸은 이미 ${city.korean}에 삽니다`
@@ -50,7 +53,7 @@ function BoardingPass({ city, times, now }) {
         <dl className="ticket-details">
           <div><dt>현지 시각</dt><dd className="mono">{cityTime(now, city.offset)}</dd></div>
           <div><dt>서울과 시차</dt><dd>{signed(city.offset - 9)}시간</dd></div>
-          <div><dt>탑승자</dt><dd>당신의 몸</dd></div>
+          <div><dt>탑승자</dt><dd className="passenger" title={name}>{name}</dd></div>
           <div><dt>좌석</dt><dd className="mono">{times.sleep}-{times.wake}</dd></div>
         </dl>
         <div className="stamp" aria-hidden="true">
@@ -69,9 +72,10 @@ function BoardingPass({ city, times, now }) {
   )
 }
 
-function ReturnPlan({ times, now, onChange }) {
+function ReturnPlan({ times, now, onChange, cycle, cycleText, onCycleInput, onCycleCommit, onPickBedtime }) {
   const { days, steps } = returnPlan(times, now)
   const headline = days > 7 ? '지금은 시차 적응 중' : days ? `목표까지 ${days}일` : '목표 시간에 도착했어요'
+  const recommendations = recommendBedtimes(times.tw, cycle)
   return (
     <section className="plan" aria-labelledby="plan-title">
       <div className="plan-head">
@@ -84,6 +88,31 @@ function ReturnPlan({ times, now, onChange }) {
       <div className="time-grid">
         <TimeField name="ts" label="목표 취침" value={times.ts} onChange={onChange} />
         <TimeField name="tw" label="목표 기상" value={times.tw} onChange={onChange} />
+      </div>
+      <div className="cycle-controls">
+        <div className="cycle-head">
+          <label className="cycle-field">
+            <span>수면주기 (분)</span>
+            <input
+              type="number" inputMode="numeric" min="60" max="120" step="5"
+              value={cycleText} onChange={onCycleInput} onBlur={onCycleCommit}
+              aria-describedby="cycle-hint"
+            />
+          </label>
+          <p id="cycle-hint" className="cycle-hint">목표 기상 {times.tw} 기준</p>
+        </div>
+        <div className="cycle-chips" role="group" aria-label="추천 취침 시각">
+          {recommendations.map(({ cycles, bedtime, duration }) => (
+            <button
+              key={cycles} type="button" className="chip"
+              aria-pressed={times.ts === bedtime}
+              onClick={() => onPickBedtime(bedtime)}
+            >
+              <strong>{bedtime}</strong>
+              <span>{cycles}사이클 · {duration}</span>
+            </button>
+          ))}
+        </div>
       </div>
       <ol className="timeline">
         {steps.map((step) => (
@@ -108,7 +137,14 @@ function ReturnPlan({ times, now, onChange }) {
 }
 
 function App() {
-  const [times, setTimes] = useState(() => restoreTimes(window.location.search))
+  const [times, setTimes] = useState(() => initialTimes(window.location.search))
+  const [name, setName] = useState(() => restoreName(window.location.search))
+  const [nameText, setNameText] = useState(() => {
+    const value = restoreName(window.location.search)
+    return value === defaultName ? '' : value
+  })
+  const [cycle, setCycle] = useState(() => restoreCycle(window.location.search))
+  const [cycleText, setCycleText] = useState(() => String(restoreCycle(window.location.search)))
   const [now, setNow] = useState(() => new Date())
   const [saving, setSaving] = useState(false)
   const [story, setStory] = useState(null)
@@ -121,7 +157,16 @@ function App() {
   useEffect(() => {
     const tick = () => setNow(new Date())
     const timer = window.setInterval(tick, 1000 * 15)
-    const restore = () => setTimes(restoreTimes(window.location.search))
+    const restore = () => {
+      const search = window.location.search
+      const passenger = restoreName(search)
+      const minutes = restoreCycle(search)
+      setTimes(initialTimes(search))
+      setName(passenger)
+      setNameText(passenger === defaultName ? '' : passenger)
+      setCycle(minutes)
+      setCycleText(String(minutes))
+    }
     window.addEventListener('popstate', restore)
     document.addEventListener('visibilitychange', tick)
     return () => {
@@ -131,21 +176,62 @@ function App() {
     }
   }, [])
 
-  function updateTime(event) {
-    const { name, value } = event.currentTarget
-    if (!isTime(value)) return
-    const next = { ...times, [name]: value }
-    setTimes(next)
+  function syncUrl(patch = {}) {
     const url = new URL(window.location.href)
-    for (const [key, time] of Object.entries(next)) url.searchParams.set(key, time)
+    url.search = shareQuery(patch.times ?? times, patch.cycle ?? cycle, patch.name ?? name)
     window.history.replaceState(null, '', url)
     setShareUrl('')
     setNotice('')
   }
 
+  function updateTime(event) {
+    const { name: key, value } = event.currentTarget
+    if (!isTime(value)) return
+    const next = { ...times, [key]: value }
+    setTimes(next)
+    syncUrl({ times: next })
+  }
+
+  function updatePassenger(event) {
+    const raw = event.currentTarget.value
+    const next = cleanName(raw)
+    setNameText(raw)
+    setName(next)
+    syncUrl({ name: next })
+  }
+
+  function commitPassenger() {
+    const next = cleanName(nameText)
+    setNameText(next === defaultName ? '' : next)
+    setName(next)
+    syncUrl({ name: next })
+  }
+
+  function updateCycle(event) {
+    const raw = event.currentTarget.value
+    setCycleText(raw)
+    if (!raw.trim()) return
+    const next = normalizeCycle(raw)
+    setCycle(next)
+    syncUrl({ cycle: next })
+  }
+
+  function commitCycle() {
+    const next = normalizeCycle(cycleText)
+    setCycle(next)
+    setCycleText(String(next))
+    syncUrl({ cycle: next })
+  }
+
+  function pickBedtime(bedtime) {
+    const next = { ...times, ts: bedtime }
+    setTimes(next)
+    syncUrl({ times: next })
+  }
+
   async function copyLink() {
     const url = new URL(window.location.pathname, window.location.origin)
-    url.search = Object.entries(times).map(([key, time]) => `${key}=${time}`).join('&')
+    url.search = shareQuery(times, cycle, name)
     try {
       await navigator.clipboard.writeText(url.href)
       setShareUrl('')
@@ -159,7 +245,7 @@ function App() {
   async function saveStory() {
     if (saving) return
     setSaving(true)
-    flushSync(() => setStory({ city, times, now: new Date() }))
+    flushSync(() => setStory({ city, times, name, now: new Date() }))
     setNotice('')
     try {
       const { default: html2canvas } = await import('html2canvas')
@@ -204,11 +290,19 @@ function App() {
             <TimeField name="sleep" label="취침" value={times.sleep} onChange={updateTime} />
             <TimeField name="wake" label="기상" value={times.wake} onChange={updateTime} />
           </div>
+          <label className="time-field name-field">
+            <span>탑승자 이름 / 아이디 <span className="optional">선택</span></span>
+            <input
+              type="text" name="name" value={nameText} maxLength={16}
+              placeholder="@sukkuppi 또는 닉네임" autoComplete="off" spellCheck={false}
+              onChange={updatePassenger} onBlur={commitPassenger}
+            />
+          </label>
         </section>
 
         <section className="result" aria-label="수면시차 결과">
           {city.duration > 0
-            ? <BoardingPass city={city} times={times} now={now} />
+            ? <BoardingPass city={city} times={times} now={now} name={name} />
             : <p className="empty-ticket" role="status">수면 시간을 계산할 수 있도록 취침과 기상 시각을 다르게 입력해 주세요.</p>}
           <div className="actions">
             <button className="save" type="button" disabled={saving || city.duration === 0} onClick={saveStory}>
@@ -222,7 +316,11 @@ function App() {
           {shareUrl && <input className="share-url" aria-label="공유 링크" value={shareUrl} readOnly onFocus={(event) => event.currentTarget.select()} />}
         </section>
 
-        <ReturnPlan times={times} now={now} onChange={updateTime} />
+        <ReturnPlan
+          times={times} now={now} onChange={updateTime}
+          cycle={cycle} cycleText={cycleText}
+          onCycleInput={updateCycle} onCycleCommit={commitCycle} onPickBedtime={pickBedtime}
+        />
 
         <section className="guides" aria-labelledby="guide-title">
           <h2 id="guide-title">수면시차 가이드</h2>
@@ -241,8 +339,8 @@ function App() {
       </footer>
       <dialog ref={privacyRef} aria-labelledby="privacy-title">
         <h2 id="privacy-title">개인정보처리방침</h2>
-        <p>입력값은 브라우저에서 계산하며, 앱이 입력값을 별도 서버에 전송하거나 저장하지 않습니다. 바꾼 시각은 브라우저의 현재 주소와 복사한 공유 링크의 URL 파라미터에 남습니다.</p>
-        <p>공유 링크를 받은 사람은 시각을 볼 수 있습니다. 해당 주소를 열면 파라미터가 호스팅 서버에 전달될 수 있습니다. 스토리 이미지는 브라우저에서 만들어 기기에 저장됩니다.</p>
+        <p>입력값은 브라우저에서 계산하며, 앱이 입력값을 별도 서버에 전송하거나 저장하지 않습니다. 바꾼 시각과 탑승자 이름·수면주기는 브라우저의 현재 주소와 복사한 공유 링크의 URL 파라미터에 남습니다.</p>
+        <p>공유 링크를 받은 사람은 시각과 탑승자 이름을 볼 수 있습니다. 해당 주소를 열면 파라미터가 호스팅 서버에 전달될 수 있습니다. 스토리 이미지는 브라우저에서 만들어 기기에 저장됩니다.</p>
         <form method="dialog"><button type="submit">닫기</button></form>
       </dialog>
 

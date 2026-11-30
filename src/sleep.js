@@ -54,6 +54,74 @@ export function restoreTimes(search) {
   }))
 }
 
+export const defaultName = '당신의 몸'
+export const defaultCycle = 90
+export const cycleMin = 60
+export const cycleMax = 120
+export const nameMaxLength = 16
+
+export function normalizeCycle(value) {
+  const minutes = Math.round(Number(value))
+  if (!Number.isFinite(minutes) || minutes < cycleMin || minutes > cycleMax) return defaultCycle
+  return minutes
+}
+
+export function cleanName(value) {
+  const text = String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, nameMaxLength)
+    .trim()
+  return text || defaultName
+}
+
+export function restoreName(search) {
+  return cleanName(new URLSearchParams(search).get('name'))
+}
+
+export function restoreCycle(search) {
+  return normalizeCycle(new URLSearchParams(search).get('cycle'))
+}
+
+export function describeDuration(minutes) {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest ? `${hours}시간 ${rest}분` : `${hours}시간`
+}
+
+export function recommendBedtimes(wake, cycle = defaultCycle) {
+  if (!isTime(wake)) return []
+  const step = normalizeCycle(cycle)
+  const end = toMinutes(wake)
+  return [6, 5, 4].map((cycles) => {
+    const minutes = cycles * step
+    return { cycles, minutes, bedtime: toTime(end - minutes), duration: describeDuration(minutes) }
+  })
+}
+
+export function initialTimes(search) {
+  const times = restoreTimes(search)
+  if (!isTime(new URLSearchParams(search).get('ts'))) {
+    const [five] = recommendBedtimes(times.tw).filter(({ cycles }) => cycles === 5)
+    if (five) times.ts = five.bedtime
+  }
+  return times
+}
+
+export function shareQuery(times, cycle = defaultCycle, name = defaultName) {
+  const parts = [
+    `sleep=${times.sleep}`,
+    `wake=${times.wake}`,
+    `ts=${times.ts}`,
+    `tw=${times.tw}`,
+    `cycle=${normalizeCycle(cycle)}`,
+  ]
+  const passenger = cleanName(name)
+  if (passenger !== defaultName) parts.push(`name=${encodeURIComponent(passenger)}`)
+  return parts.join('&')
+}
+
 export function matchCity(sleep, wake) {
   const start = toMinutes(sleep)
   const duration = wrap(toMinutes(wake) - start)
