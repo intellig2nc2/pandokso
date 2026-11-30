@@ -15,7 +15,7 @@ import {
 import { fareFor } from './fares.js'
 import { calculators, restoreCalcs, restoreToolKey, series } from './calculators/index.js'
 import { Barcode } from './ui/Barcode.jsx'
-import { TimeField } from './ui/fields.jsx'
+import { NumberField, TimeField } from './ui/fields.jsx'
 import * as CaffeineTool from './tools/caffeine.jsx'
 import * as NapTool from './tools/nap.jsx'
 import * as DebtTool from './tools/debt.jsx'
@@ -135,34 +135,25 @@ function ReturnPlan({ times, now, onChange, cycle, cycleText, cycles, onCycleInp
           <p>{headline}</p>
         </div>
       </div>
-      <div className="time-grid one plan-time">
+      <div className="time-grid plan-time">
         <TimeField name="tw" label="목표 기상" value={times.tw} onChange={onChange} />
+        <NumberField
+          name="cycle" label="수면주기" value={cycleText} unit="분"
+          min={60} max={120} step={5} onChange={onCycleInput} onBlur={onCycleCommit}
+        />
       </div>
-      <p className="plan-time-note">취침 시각은 목표 기상과 아래 수면주기로 자동으로 정해져요.</p>
-      <div className="cycle-controls">
-        <div className="cycle-head">
-          <label className="cycle-field">
-            <span>수면주기 (분)</span>
-            <input
-              type="number" inputMode="numeric" min="60" max="120" step="5"
-              value={cycleText} onChange={onCycleInput} onBlur={onCycleCommit}
-              aria-describedby="cycle-hint"
-            />
-          </label>
-          <p id="cycle-hint" className="cycle-hint">목표 기상 {times.tw} 기준</p>
-        </div>
-        <div className="cycle-chips" role="group" aria-label="추천 취침 시각">
-          {recommendations.map(({ cycles: count, bedtime, duration }) => (
-            <button
-              key={count} type="button" className="chip"
-              aria-pressed={cycles === count}
-              onClick={() => onPickCycles(count)}
-            >
-              <strong>{bedtime}</strong>
-              <span>{count}사이클 · {duration}</span>
-            </button>
-          ))}
-        </div>
+      <p className="plan-time-note">취침 시각은 목표 기상과 수면주기로 자동으로 정해져요.</p>
+      <div className="cycle-chips" role="group" aria-label="추천 취침 시각">
+        {recommendations.map(({ cycles: count, bedtime, duration }) => (
+          <button
+            key={count} type="button" className="chip"
+            aria-pressed={cycles === count}
+            onClick={() => onPickCycles(count)}
+          >
+            <strong>{bedtime}</strong>
+            <span>{count}사이클 · {duration}</span>
+          </button>
+        ))}
       </div>
       <ol className="timeline">
         {steps.map((step) => (
