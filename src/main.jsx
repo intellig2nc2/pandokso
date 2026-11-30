@@ -8,23 +8,25 @@ import {
   normalizeCycle, recommendBedtimes, restoreCycle, restoreName, returnPlan, shareQuery, signed, storyFileName,
 } from './sleep.js'
 import {
-  destinationCities, directionPhrase, findCity, quickCities, restoreTool,
+  destinationCities, directionPhrase, findCity, quickCities,
   restoreTravel, travelPlan, travelQuery,
 } from './travel.js'
 import { fareFor } from './fares.js'
+import { calculators, restoreCalcs, restoreToolKey, series } from './calculators/index.js'
+import { Barcode } from './ui/Barcode.jsx'
+import { TimeField } from './ui/fields.jsx'
+import * as CaffeineTool from './tools/caffeine.jsx'
+import * as NapTool from './tools/nap.jsx'
+import * as DebtTool from './tools/debt.jsx'
+import * as AllnighterTool from './tools/allnighter.jsx'
+import * as ShiftTool from './tools/shift.jsx'
 
-const guides = [
-  { title: '시차 적응법', text: '도착지 시간에 맞춰 식사와 수면 시간을 정해 보세요. 이동 전부터 일정에 맞춰 잠드는 시각을 조금씩 옮기면 한 번에 바꿔야 하는 폭을 줄일 수 있어요.', source: 'https://www.cdc.gov/yellow-book/hcp/travel-air-sea/jet-lag-disorder.html', credit: 'CDC' },
-  { title: '귀국 후 첫 주 루틴', text: '한국 시간으로 기상 시각을 정하고 식사와 가벼운 활동도 그 시간표에 맞춰 보세요. 밤에 잠들기 어렵다면 낮에 길게 자는 일을 피하고, 필요할 때는 짧게 쉬세요.', source: 'https://www.nhs.uk/conditions/jet-lag/', credit: 'NHS' },
-  { title: '아침 햇빛', text: '기상한 뒤 해가 떠 있다면 잠깐 밖에 나가 보세요. 아직 어두우면 해가 뜬 뒤로 산책을 잡아도 좋아요. 실제 여행에서는 이동 방향과 시차에 따라 빛을 쬐기 좋은 시간이 달라져요.', source: 'https://www.cdc.gov/yellow-book/hcp/travel-air-sea/jet-lag-disorder.html', credit: 'CDC' },
-  { title: '수면 위생', text: '일어나는 시간을 일정하게 유지해 보세요. 잠자기 전에는 화면 밝기와 실내 조명을 낮추고, 저녁에는 카페인을 피하세요. 침실은 조용하고 어둡게 유지하세요.', source: 'https://www.cdc.gov/sleep/about/index.html', credit: 'CDC' },
-]
-
-const barcodePattern = [1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1]
-
-const series = {
-  body: { name: '수면시차 계산기', no: '01', icon: '✦', sub: '내 몸 시차 판독 · 복귀 플랜' },
-  travel: { name: '여행 시차 준비', no: '02', icon: '↗', sub: '23개 도시 · 출국 전 플랜' },
+const calcViews = {
+  caffeine: CaffeineTool,
+  nap: NapTool,
+  debt: DebtTool,
+  allnighter: AllnighterTool,
+  shift: ShiftTool,
 }
 
 function shareFilesSupported() {
@@ -50,26 +52,19 @@ function downloadPng(blob, fileName) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-async function tryShareStory(blob, fileName) {
+async function tryShareStory(blob, fileName, title = '수면시차 계산기') {
   if (!storyShareable || typeof File !== 'function') return 'unsupported'
   const file = new File([blob], fileName, { type: 'image/png' })
   if (!navigator.canShare?.({ files: [file] })) return 'unsupported'
   try {
-    await navigator.share({ files: [file], title: '수면시차 계산기 · 판독소' })
+    await navigator.share({ files: [file], title: `${title} · 판독소` })
     return 'shared'
   } catch (error) {
     return isShareCancel(error) ? 'canceled' : 'unsupported'
   }
 }
 
-function TimeField({ name, label, value, onChange }) {
-  return (
-    <label className="time-field">
-      <span>{label}</span>
-      <input type="time" name={name} lang="en-GB" required value={value} onChange={onChange} />
-    </label>
-  )
-}
+function TimeFieldRemoved() { return null }
 
 function BoardingPass({ city, times, now, name = defaultName }) {
   const verdict = city.airport === 'ICN'
@@ -119,9 +114,7 @@ function BoardingPass({ city, times, now, name = defaultName }) {
         </div>
       </div>
       <div className="ticket-foot">
-        <div className="barcode" aria-hidden="true">
-          {barcodePattern.map((bar, index) => <i key={index} className={bar ? 'bar' : undefined} />)}
-        </div>
+        <Barcode />
         <span className="mono">@sukkuppi</span>
       </div>
     </div>
@@ -276,9 +269,7 @@ function TravelPass({ plan, travel, now }) {
         </div>
       </div>
       <div className="ticket-foot">
-        <div className="barcode" aria-hidden="true">
-          {barcodePattern.map((bar, index) => <i key={index} className={bar ? 'bar' : undefined} />)}
-        </div>
+        <Barcode />
         <span className="mono">@sukkuppi</span>
       </div>
     </div>
@@ -385,8 +376,42 @@ function TravelCalculator({ travel, onChange, onPickCity, onPickTargetSleep }) {
   )
 }
 
+function CalcPage({ tool, view, params, onChange, onPick, onBlur, onSaveStory, onCopyLink, saving, notice, shareUrl }) {
+  const meta = series[tool]
+  const { Inputs, Result, Plan } = view
+  return (
+    <>
+      <section className="hero" aria-labelledby="page-title" data-enter>
+        <p className="hero-kicker mono">{meta.kicker}</p>
+        <h1 id="page-title">{meta.name}</h1>
+        <p>{meta.blurb}</p>
+      </section>
+
+      <Inputs params={params} onChange={onChange} onPick={onPick} onBlur={onBlur} />
+
+      <section className="result" aria-label={`${meta.name} 결과`}>
+        <Result params={params} />
+        <div className="actions">
+          <button className="save" type="button" disabled={saving} onClick={onSaveStory}>
+            <span aria-hidden="true">{storyShareable ? '⇧' : '⇩'}</span>
+            {saving ? '이미지 만드는 중…' : storyShareable ? '스토리 공유 · 저장' : '스토리 PNG 저장'}
+          </button>
+          <button className="share" type="button" onClick={onCopyLink}>
+            <span aria-hidden="true">↗</span> 링크 복사
+          </button>
+        </div>
+        <p className="feedback" role="status">{notice}</p>
+        {shareUrl && <input className="share-url" aria-label="공유 링크" value={shareUrl} readOnly onFocus={(event) => event.currentTarget.select()} />}
+      </section>
+
+      <Plan params={params} />
+      <p className="disclaimer">{meta.disclaimer}</p>
+    </>
+  )
+}
+
 function App() {
-  const [tool, setTool] = useState(() => restoreTool(window.location.search))
+  const [tool, setTool] = useState(() => restoreToolKey(window.location.search))
   const [times, setTimes] = useState(() => initialTimes(window.location.search))
   const [name, setName] = useState(() => restoreName(window.location.search))
   const [nameText, setNameText] = useState(() => {
@@ -396,6 +421,7 @@ function App() {
   const [cycle, setCycle] = useState(() => restoreCycle(window.location.search))
   const [cycleText, setCycleText] = useState(() => String(restoreCycle(window.location.search)))
   const [travel, setTravel] = useState(() => restoreTravel(window.location.search))
+  const [calc, setCalc] = useState(() => restoreCalcs(window.location.search))
   const [navOpen, setNavOpen] = useState(false)
   const [now, setNow] = useState(() => new Date())
   const [saving, setSaving] = useState(false)
@@ -417,8 +443,9 @@ function App() {
       const search = window.location.search
       const passenger = restoreName(search)
       const minutes = restoreCycle(search)
-      setTool(restoreTool(search))
+      setTool(restoreToolKey(search))
       setTravel(restoreTravel(search))
+      setCalc(restoreCalcs(search))
       setTimes(initialTimes(search))
       setName(passenger)
       setNameText(passenger === defaultName ? '' : passenger)
@@ -465,6 +492,7 @@ function App() {
   function queryFor(next = {}) {
     const nextTool = next.tool ?? tool
     if (nextTool === 'travel') return travelQuery(next.travel ?? travel)
+    if (nextTool !== 'body') return calculators[nextTool].query((next.calc ?? calc)[nextTool])
     return shareQuery(next.times ?? times, next.cycle ?? cycle, next.name ?? name)
   }
 
@@ -536,6 +564,30 @@ function App() {
     syncUrl({ tool: 'travel', travel: next })
   }
 
+  function updateCalc(event) {
+    const { name: key, value, type } = event.currentTarget
+    if (type === 'time' && !isTime(value)) return
+    const nextCalc = { ...calc, [tool]: { ...calc[tool], [key]: value } }
+    setCalc(nextCalc)
+    syncUrl({ tool, calc: nextCalc })
+  }
+
+  function pickCalc(key, value) {
+    const nextCalc = { ...calc, [tool]: { ...calc[tool], [key]: value } }
+    setCalc(nextCalc)
+    syncUrl({ tool, calc: nextCalc })
+  }
+
+  // 숫자 입력을 벗어날 때 계산기 범위로 정리해 화면과 URL 값을 맞춘다.
+  function normalizeCalc() {
+    const definition = calculators[tool]
+    if (!definition) return
+    const normalized = definition.restore('?' + definition.query(calc[tool]))
+    const nextCalc = { ...calc, [tool]: normalized }
+    setCalc(nextCalc)
+    syncUrl({ tool, calc: nextCalc })
+  }
+
   function updatePassenger(event) {
     const raw = event.currentTarget.value
     const next = cleanName(raw)
@@ -593,8 +645,12 @@ function App() {
 
   async function saveStory() {
     if (saving) return
+    const activeTool = tool
+    if (activeTool === 'travel') return
     setSaving(true)
-    flushSync(() => setStory({ city, times, name, now: new Date() }))
+    flushSync(() => setStory(activeTool === 'body'
+      ? { tool: 'body', city, times, name, now: new Date() }
+      : { tool: activeTool, params: calc[activeTool] }))
     setNotice('')
     try {
       const { default: html2canvas } = await import('html2canvas')
@@ -604,8 +660,8 @@ function App() {
       })
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error('PNG export failed')
-      const fileName = storyFileName(city.airport)
-      const outcome = await tryShareStory(blob, fileName)
+      const fileName = storyFileName(activeTool === 'body' ? city.airport : activeTool)
+      const outcome = await tryShareStory(blob, fileName, series[activeTool].name)
       if (outcome === 'shared') {
         setNotice('스토리를 공유했어요.')
       } else if (outcome === 'canceled') {
@@ -641,10 +697,10 @@ function App() {
             <span className="brand-mark" aria-hidden="true">✈</span>
             <span className="brand-name">{series[tool].name}</span>
           </div>
-          <span className="mono header-code">ICN <span aria-hidden="true">↗</span> KST</span>
+          <span className="mono header-code">{series[tool].code[0]} <span aria-hidden="true">{series[tool].code[1]}</span> {series[tool].code[2]}</span>
         </header>
         <main id="main">
-          {tool === 'travel' ? (
+          {tool === 'travel' && (
             <>
               <section className="hero" aria-labelledby="page-title" data-enter>
                 <p className="hero-kicker mono">TRAVEL · JET LAG</p>
@@ -672,7 +728,9 @@ function App() {
 
               {plan && plan.duration > 0 && <TravelPlan plan={plan} />}
             </>
-          ) : (
+          )}
+
+          {tool === 'body' && (
             <>
               <section className="hero" aria-labelledby="page-title" data-enter>
                 <h1 id="page-title">수면시차 계산기</h1>
@@ -720,9 +778,18 @@ function App() {
             </>
           )}
 
+          {calcViews[tool] && (
+            <CalcPage
+              tool={tool} view={calcViews[tool]} params={calc[tool]}
+              onChange={updateCalc} onPick={pickCalc} onBlur={normalizeCalc}
+              onSaveStory={saveStory} onCopyLink={copyLink}
+              saving={saving} notice={notice} shareUrl={shareUrl}
+            />
+          )}
+
           <section className="guides" aria-labelledby="guide-title">
-            <h2 id="guide-title">수면시차 가이드</h2>
-            {guides.map(({ title, text, source, credit }) => (
+            <h2 id="guide-title">{series[tool].guideTitle ?? `${series[tool].name} 가이드`}</h2>
+            {series[tool].guides.map(({ title, text, source, credit }) => (
               <details key={title} name="sleep-guides">
                 <summary>{title}</summary>
                 <p>{text} <a href={source} target="_blank" rel="noreferrer">{credit} 자료</a></p>
@@ -746,13 +813,22 @@ function App() {
 
       {story && <div className="story-offscreen" aria-hidden="true">
         <div className="story" ref={storyRef}>
-          <div className="story-brand"><span aria-hidden="true">✈</span> 판독소</div>
-          <div className="story-intro">
-            <p>내 몸은 지금 어느 시간대에 있을까?</p>
-            <strong>수면시차 계산기</strong>
-          </div>
-          <BoardingPass {...story} />
-          <div className="story-route mono">ICN <span aria-hidden="true">→</span> {story.city.airport}</div>
+          {story.tool === 'body' ? (
+            <>
+              <div className="story-brand"><span aria-hidden="true">✈</span> 판독소</div>
+              <div className="story-intro">
+                <p>내 몸은 지금 어느 시간대에 있을까?</p>
+                <strong>수면시차 계산기</strong>
+              </div>
+              <BoardingPass {...story} />
+              <div className="story-route mono">ICN <span aria-hidden="true">→</span> {story.city.airport}</div>
+            </>
+          ) : (
+            (() => {
+              const Story = calcViews[story.tool]?.Story
+              return Story ? <Story params={story.params} meta={series[story.tool]} /> : null
+            })()
+          )}
         </div>
       </div>}
     </div>
