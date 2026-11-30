@@ -139,7 +139,7 @@ export function matchCity(sleep, wake) {
 
 export function storyFileName(airport = 'ICN') {
   const code = String(airport).toLowerCase().replace(/[^a-z0-9]/g, '')
-  return `sleep-jetlag-${code || 'icn'}.png`
+  return `pandokso-${code || 'icn'}.png`
 }
 
 export function isShareCancel(error) {

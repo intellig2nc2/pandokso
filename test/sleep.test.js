@@ -127,9 +127,9 @@ test('목표 취침이 없으면 5사이클 기준으로 시작한다', () => {
 })
 
 test('스토리 파일명은 공항 코드를 쓰고 공유 취소를 구분한다', () => {
-  assert.equal(storyFileName('LHR'), 'sleep-jetlag-lhr.png')
-  assert.equal(storyFileName('ICN'), 'sleep-jetlag-icn.png')
-  assert.equal(storyFileName(''), 'sleep-jetlag-icn.png')
+  assert.equal(storyFileName('LHR'), 'pandokso-lhr.png')
+  assert.equal(storyFileName('ICN'), 'pandokso-icn.png')
+  assert.equal(storyFileName(''), 'pandokso-icn.png')
   assert.equal(isShareCancel({ name: 'AbortError' }), true)
   assert.equal(isShareCancel(new DOMException('denied', 'NotAllowedError')), false)
   assert.equal(isShareCancel(undefined), false)

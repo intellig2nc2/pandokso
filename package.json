@@ -1,5 +1,5 @@
 {
-  "name": "sleep-jetlag",
+  "name": "pandokso",
   "version": "1.0.0",
   "scripts": {
     "test": "node --test",
@@ -9,13 +9,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/intellig2nc2/sleep-jetlag.git"
+    "url": "git+https://github.com/intellig2nc2/pandokso.git"
   },
   "type": "module",
   "bugs": {
-    "url": "https://github.com/intellig2nc2/sleep-jetlag/issues"
+    "url": "https://github.com/intellig2nc2/pandokso/issues"
   },
-  "homepage": "https://github.com/intellig2nc2/sleep-jetlag#readme",
+  "homepage": "https://github.com/intellig2nc2/pandokso#readme",
   "private": true,
   "dependencies": {
     "html2canvas": "^1.4.1",

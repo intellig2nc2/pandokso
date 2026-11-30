@@ -25,7 +25,7 @@ const barcodePattern = [1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0,
 function shareFilesSupported() {
   if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function' || typeof File !== 'function') return false
   try {
-    const probe = new File([new Blob([], { type: 'image/png' })], 'sleep-jetlag-icn.png', { type: 'image/png' })
+    const probe = new File([new Blob([], { type: 'image/png' })], 'pandokso-icn.png', { type: 'image/png' })
     return navigator.canShare({ files: [probe] })
   } catch {
     return false
@@ -50,7 +50,7 @@ async function tryShareStory(blob, fileName) {
   const file = new File([blob], fileName, { type: 'image/png' })
   if (!navigator.canShare?.({ files: [file] })) return 'unsupported'
   try {
-    await navigator.share({ files: [file], title: '수면시차 계산기' })
+    await navigator.share({ files: [file], title: '판독소 · 수면시차 계산기' })
     return 'shared'
   } catch (error) {
     return isShareCancel(error) ? 'canceled' : 'unsupported'
@@ -193,7 +193,7 @@ function Sidebar({
   return (
     <aside id="site-nav" ref={navRef} className={`nav${open ? ' open' : ''}`} aria-label="계산기 메뉴">
       <div className="nav-head">
-        <span className="nav-brand"><span className="brand-mark" aria-hidden="true">✈</span> SleepJetlag</span>
+        <span className="nav-brand"><span className="brand-mark" aria-hidden="true">✈</span> 판독소</span>
         <button type="button" className="nav-close" ref={closeRef} onClick={onClose} aria-label="메뉴 닫기">✕</button>
       </div>
       <nav className="nav-list" aria-label="계산기">
@@ -627,7 +627,7 @@ function App() {
           >
             <span aria-hidden="true">☰</span><span className="sr-only">메뉴 열기</span>
           </button>
-          <div className="brand"><span className="brand-mark" aria-hidden="true">✈</span> SleepJetlag</div>
+          <div className="brand"><span className="brand-mark" aria-hidden="true">✈</span> 판독소</div>
           <span className="mono header-code">ICN <span aria-hidden="true">↗</span> KST</span>
         </header>
         <main id="main">
@@ -719,7 +719,7 @@ function App() {
         </main>
 
         <footer className="site-footer">
-          <span>SleepJetlag · 표준 UTC 오프셋 기준</span>
+          <span>판독소 (Pandokso) · 표준 UTC 오프셋 기준</span>
           <button type="button" onClick={() => privacyRef.current.showModal()}>개인정보처리방침</button>
         </footer>
       </div>
@@ -733,7 +733,7 @@ function App() {
 
       {story && <div className="story-offscreen" aria-hidden="true">
         <div className="story" ref={storyRef}>
-          <div className="story-brand"><span aria-hidden="true">✈</span> SleepJetlag</div>
+          <div className="story-brand"><span aria-hidden="true">✈</span> 판독소</div>
           <div className="story-intro">
             <p>내 몸은 지금 어느 시간대에 있을까?</p>
             <strong>수면시차 계산기</strong>
