@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  coinCatalog, exchanges, formatMoney, formatPercent, formatPrice, gradeOf, gradeSteps, hetjePlan, hetjeQuery,
+  chipPrice, coinCatalog, exchanges, formatMoney, formatPercent, formatPrice, gradeOf, gradeSteps, hetjePlan, hetjeQuery,
   messageFor, messagePools, normalizeHetje, parsePrice, quickCoins, realWorld, restoreHetje, searchCoins,
 } from '../src/calculators/hetje.js'
 
@@ -130,6 +130,13 @@ test('가격 입력은 쉼표와 공백을 받아들인다', () => {
   assert.equal(parsePrice(''), 0)
   assert.equal(parsePrice('abc'), 0)
   assert.equal(parsePrice(-5), 0)
+})
+
+test('진입가 칩은 통화 규모에 맞게 반올림한다', () => {
+  assert.equal(chipPrice(44228.029), '44228.03')
+  assert.equal(chipPrice(60932350), '60932350')
+  assert.equal(chipPrice(0.12345678), '0.12345678')
+  assert.equal(chipPrice(0), '')
 })
 
 test('한글명과 티커 모두로 종목을 찾는다', () => {

@@ -198,6 +198,14 @@ export function formatPercent(rate) {
   return `${sign}${abs.toFixed(1)}%`
 }
 
+// 진입가 칩처럼 가격을 그대로 넣을 때 통화 규모에 맞게 반올림한다.
+export function chipPrice(value) {
+  if (!Number.isFinite(value) || value <= 0) return ''
+  if (value >= 1000) return String(Math.round(value * 100) / 100)
+  if (value >= 1) return String(Math.round(value * 10000) / 10000)
+  return String(Math.round(value * 1e8) / 1e8)
+}
+
 // 손익을 국밥·치킨·치과·비행기표로 1줄 환산한다. (금액은 KRW 기준 참고값)
 export const realUnits = [
   { id: 'gukbap', label: '국밥', krw: 9000, counter: '그릇' },

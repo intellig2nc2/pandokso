@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  exchanges, formatMoneyShort, formatPercent, formatPrice, hetjePlan, leverageOptions,
+  chipPrice, exchanges, formatMoneyShort, formatPercent, formatPrice, hetjePlan, leverageOptions,
   maxLeverage, messageFor, quickCoins, searchCoins,
 } from '../calculators/hetje.js'
 import { fetchBinancePrice, fetchUpbitMarkets, fetchUpbitPrice, kstClock, priceSourceLabel } from '../market.js'
@@ -256,7 +256,7 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
           {entryPresets.map((preset) => (
             <button
               key={preset.label} type="button" className="chip coin-chip"
-              onClick={() => onPick('entry', String(Math.round(preset.value * 1e8) / 1e8))}
+              onClick={() => onPick('entry', chipPrice(preset.value))}
             >
               <strong>{preset.label}</strong>
               <span>{formatPrice(preset.value, exchange)}</span>
@@ -346,9 +346,11 @@ export function Plan({ params }) {
         <div>
           <h2 id="hetje-plan-title">청산까지 남은 빵가루</h2>
           <p>
-            {plan.liqPrice
-              ? `현재가에서 ${room.toFixed(1)}%만 더 가면 오븐 문이 열려요`
-              : '1배는 청산가가 사실상 0원이라 여유가 100%예요'}
+            {plan.liqDistance <= 0
+              ? '이미 청산선을 넘었어요. 오븐 문이 닫혔제'
+              : plan.liqPrice
+                ? `현재가에서 ${room.toFixed(1)}%만 더 가면 오븐 문이 열려요`
+                : '1배는 청산가가 사실상 0원이라 여유가 100%예요'}
           </p>
         </div>
       </div>
