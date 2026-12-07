@@ -3,6 +3,7 @@ import { napPlan, napQuery, restoreNap } from './nap.js'
 import { debtQuery, restoreDebt, sleepDebtPlan } from './debt.js'
 import { allnighterPlan, allnighterQuery, restoreAllnighter } from './allnighter.js'
 import { shiftPlan, restoreShift, shiftQuery } from './shift.js'
+import { hetjePlan, hetjeQuery, restoreHetje } from './hetje.js'
 
 const sleepGuides = [
   { title: '시차 적응법', text: '도착지 시간에 맞춰 식사와 수면 시간을 정해 보세요. 이동 전부터 일정에 맞춰 잠드는 시각을 조금씩 옮기면 한 번에 바꿔야 하는 폭을 줄일 수 있어요.', source: 'https://www.cdc.gov/yellow-book/hcp/travel-air-sea/jet-lag-disorder.html', credit: 'CDC' },
@@ -78,6 +79,18 @@ export const series = {
   },
 }
 
+series.hetje = {
+  no: '08', name: '했제와 그랬제', icon: '⇅', sub: '롱·숏 레버리지 · 했제 그랬제 판독',
+  code: ['±', '·', 'X100'], kicker: 'HETJE · GEURAETJE',
+  blurb: '과자집까지 갈 수 있을까? 롱·숏 레버리지로 오늘의 숲을 판독해요.',
+  guideTitle: '했제와 그랬제 가이드',
+  disclaimer: '레버리지 손익을 단순 계산한 참고용 도구입니다. 유지증거금·수수료·펀딩비·슬리피지는 반영하지 않으며, 투자 권유가 아닙니다.',
+  guides: [
+    { title: '레버리지는 손실도 같은 배수', text: '10배 레버리지는 가격이 10% 오르면 원금의 100%를 벌지만, 10% 내리면 원금 전부를 잃습니다. 방향이 반대로 가면 이익과 손실이 똑같은 속도로 커져요.', source: 'https://www.investor.gov/introduction-investing/investing-basics/glossary/margin', credit: 'Investor.gov' },
+    { title: '청산과 마진콜', text: '담보가 일정 수준 아래로 내려가면 거래소가 추가 입금을 요구하거나 포지션을 강제로 정리합니다. 빵가루를 다 잃기 전에 오븐 문이 닫히는 셈이에요.', source: 'https://www.finra.org/investors/insights/margin-calls', credit: 'FINRA' },
+  ],
+}
+
 export const toolKeys = Object.keys(series)
 
 export function restoreToolKey(search) {
@@ -96,6 +109,7 @@ export const calculators = {
   debt: { restore: restoreDebt, query: debtQuery, compute: sleepDebtPlan },
   allnighter: { restore: restoreAllnighter, query: allnighterQuery, compute: allnighterPlan },
   shift: { restore: restoreShift, query: shiftQuery, compute: shiftPlan },
+  hetje: { restore: restoreHetje, query: hetjeQuery, compute: hetjePlan },
 }
 
 export const calcKeys = Object.keys(calculators)

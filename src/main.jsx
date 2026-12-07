@@ -21,6 +21,7 @@ import * as NapTool from './tools/nap.jsx'
 import * as DebtTool from './tools/debt.jsx'
 import * as AllnighterTool from './tools/allnighter.jsx'
 import * as ShiftTool from './tools/shift.jsx'
+import * as HetjeTool from './tools/hetje.jsx'
 
 const calcViews = {
   caffeine: CaffeineTool,
@@ -28,6 +29,7 @@ const calcViews = {
   debt: DebtTool,
   allnighter: AllnighterTool,
   shift: ShiftTool,
+  hetje: HetjeTool,
 }
 
 function shareFilesSupported() {
@@ -382,7 +384,7 @@ function CalcPage({ tool, view, params, onChange, onPick, onBlur, onSaveStory, o
       <Inputs params={params} onChange={onChange} onPick={onPick} onBlur={onBlur} />
 
       <section className="result" aria-label={`${meta.name} 결과`}>
-        <Result params={params} />
+        <Result params={params} onPick={onPick} />
         <div className="actions">
           <button className="save" type="button" disabled={saving} onClick={onSaveStory}>
             <span aria-hidden="true">{storyShareable ? '⇧' : '⇩'}</span>
@@ -569,7 +571,9 @@ function App() {
   }
 
   function pickCalc(key, value) {
-    const nextCalc = { ...calc, [tool]: { ...calc[tool], [key]: value } }
+    // 칩 하나로 여러 값을 바꿀 때는 객체를 넘긴다(예: 거래소를 바꾸며 진입가·원금도 초기화).
+    const patch = key && typeof key === 'object' ? key : { [key]: value }
+    const nextCalc = { ...calc, [tool]: { ...calc[tool], ...patch } }
     setCalc(nextCalc)
     syncUrl({ tool, calc: nextCalc })
   }
