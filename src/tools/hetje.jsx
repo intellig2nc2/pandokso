@@ -8,42 +8,48 @@ import { NumberField } from '../ui/fields.jsx'
 import { Readout, RowList } from '../ui/Readout.jsx'
 import { StoryFrame } from '../ui/StoryFrame.jsx'
 
-// 공개 시세를 30초에 한 번 다시 읽는다. 실패해도 수동 입력으로 계속 계산할 수 있다.
+// 30초에 한 번 다시 읽되, 거래소가 요청 한도(429)로 막으면 2분 쉰 뒤에 다시 시도한다.
+// 실패해도 수동 입력으로 계속 계산할 수 있다.
 function useLivePrice(market, coin, onLive) {
-  const [state, setState] = useState({ status: 'idle', value: 0, at: 0 })
+  const [state, setState] = useState({ status: 'idle', value: 0, at: 0, code: '' })
   const [tick, setTick] = useState(0)
   const liveRef = useRef(onLive)
   const sentRef = useRef('')
+  const cooldownRef = useRef(0)
   liveRef.current = onLive
 
   useEffect(() => {
     sentRef.current = ''
+    cooldownRef.current = 0
   }, [market, coin])
 
   useEffect(() => {
     let alive = true
     const controller = new AbortController()
     // 종목·마켓을 바꾸면 이전 시세를 지우고 새로 읽는다.
-    setState({ status: 'loading', value: 0, at: 0 })
+    setState({ status: 'loading', value: 0, at: 0, code: '' })
     const load = async () => {
-      setState((prev) => (prev.value ? prev : { ...prev, status: 'loading' }))
+      if (Date.now() < cooldownRef.current) return
       try {
         const value = market === 'binance'
           ? await fetchBinancePrice(coin, controller.signal)
           : await fetchUpbitPrice(coin, controller.signal)
         if (!alive) return
         if (!value) {
-          setState({ status: 'missing', value: 0, at: Date.now() })
+          setState({ status: 'missing', value: 0, at: Date.now(), code: '' })
           return
         }
-        setState({ status: 'ok', value, at: Date.now() })
+        setState({ status: 'ok', value, at: Date.now(), code: '' })
+        cooldownRef.current = 0
         const text = String(value)
         if (text !== sentRef.current) {
           sentRef.current = text
           liveRef.current('live', text)
         }
       } catch (error) {
-        if (alive && error?.name !== 'AbortError') setState({ status: 'error', value: 0, at: Date.now() })
+        if (!alive || error?.name === 'AbortError') return
+        if (error?.code === 'rate') cooldownRef.current = Date.now() + 120_000
+        setState({ status: 'error', value: 0, at: Date.now(), code: error?.code ?? '' })
       }
     }
     load()
@@ -62,7 +68,7 @@ function priceHeadline(state, exchange) {
   if (state.status === 'ok') return `${formatPrice(state.value, exchange)} ${exchange.unit}`
   if (state.status === 'loading') return '불러오는 중…'
   if (state.status === 'missing') return '이 마켓에 없는 종목이에요'
-  if (state.status === 'error') return '시세를 못 불러왔어요'
+  if (state.status === 'error') return state.code === 'rate' ? '요청 한도에 걸렸어요' : '시세를 못 불러왔어요'
   return '—'
 }
 
@@ -70,19 +76,24 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
   const exchange = exchanges[params.market] ?? exchanges.upbit
   const [query, setQuery] = useState('')
   const [markets, setMarkets] = useState([])
+  const marketsAsked = useRef(false)
   const price = useLivePrice(params.market, params.coin, onPick)
 
   useEffect(() => {
-    if (params.market !== 'upbit') {
-      setMarkets([])
-      return undefined
-    }
+    marketsAsked.current = false
+    setMarkets([])
+  }, [params.market])
+
+  // 업비트 한글 종목명은 검색을 처음 시작할 때 한 번만 받아 온다.
+  useEffect(() => {
+    if (params.market !== 'upbit' || marketsAsked.current || !query.trim()) return undefined
+    marketsAsked.current = true
     let alive = true
     fetchUpbitMarkets()
       .then((list) => { if (alive) setMarkets(list) })
       .catch(() => { if (alive) setMarkets([]) })
     return () => { alive = false }
-  }, [params.market])
+  }, [query, params.market])
 
   // 비어 있는 진입가는 처음 뜬 현재가로 채워 준다.
   useEffect(() => {
@@ -194,6 +205,19 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
         </div>
         <button type="button" className="price-refresh" onClick={price.reload}>새로고침</button>
       </div>
+      {price.status === 'error' ? (
+        <p className="price-hint">
+          {price.code === 'rate'
+            ? '거래소가 잠시 요청을 제한했어요. 2분 뒤 다시 시도하고, 급하면 현재가를 직접 넣어 주세요.'
+            : '시세를 못 받았어요. 새로고침하거나 현재가를 직접 넣어 주세요.'}
+        </p>
+      ) : null}
+      {price.status === 'missing' ? (
+        <p className="price-hint">
+          이 종목은 {params.market === 'binance' ? '바이낸스 USDT' : '업비트 KRW'} 마켓에 없어요.
+          다른 거래소를 고르거나 현재가를 직접 넣어 주세요.
+        </p>
+      ) : null}
 
       <div className="time-grid one">
         <NumberField
