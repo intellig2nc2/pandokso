@@ -44,6 +44,12 @@ function shareFilesSupported() {
 
 const storyShareable = shareFilesSupported()
 
+// 데스크톱에서는 파일 공유 시트보다 PNG 다운로드가 자연스럽다.
+function isMobileDevice() {
+  if (typeof navigator === 'undefined') return false
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+}
+
 function downloadPng(blob, fileName) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -673,7 +679,9 @@ function App() {
       }
       if (!blob) throw new Error('PNG export failed')
       const fileName = storyFileName(activeTool === 'body' ? city.airport : activeTool)
-      const outcome = await tryShareStory(blob, fileName, series[activeTool].name)
+      const outcome = renderStory && !isMobileDevice()
+        ? 'unsupported'
+        : await tryShareStory(blob, fileName, series[activeTool].name)
       if (outcome === 'shared') {
         setNotice('스토리를 공유했어요.')
       } else if (outcome === 'canceled') {
