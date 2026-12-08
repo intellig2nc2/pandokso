@@ -617,36 +617,178 @@ dialog button { display: block; margin: 16px 0 0 auto; min-width: 64px; color: v
 .coin-option strong { font-size: 13.5px; font-weight: 700; }
 .coin-option span { color: var(--muted); font-size: 11px; letter-spacing: .04em; }
 .coin-empty { padding: 8px 2px; color: var(--muted); font-size: 12px; }
-.price-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 9px 11px; border: 1px solid #305253; border-radius: 10px; background: #11272f; }
-.price-now { display: grid; gap: 2px; min-width: 0; }
-.price-now .field-label { margin: 0; padding: 0; }
-.price-now strong { color: var(--mint); font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
-.price-now small { color: #9db7b5; font-size: 10.5px; }
-.price-refresh { flex: 0 0 auto; min-height: 34px; padding: 0 10px; border: 1px solid #305253; border-radius: 8px; background: #17383a; color: var(--mint); font-size: 12px; font-weight: 700; }
 .price-hint { margin-top: 6px; padding: 0 2px; color: #f8ce86; font-size: 11.5px; line-height: 1.45; }
-.chip.choice.side[aria-pressed="true"] { border-color: var(--mint); background: #17383a; }
-.chip.choice.side.short[aria-pressed="true"] { border-color: #ff9b9b; background: #38191f; box-shadow: inset 0 0 0 1px #ff9b9b; }
-.chip.choice.side.short[aria-pressed="true"] strong { color: #ff9b9b; }
 .date-field input { min-height: 32px; font-size: 15px; font-weight: 660; letter-spacing: -.01em; }
 .date-field.is-off { opacity: .45; }
-.hold-chip {
-  display: grid;
-  grid-auto-flow: column;
-  align-items: center;
-  justify-content: start;
-  gap: 8px;
-  width: 100%;
-  min-height: 42px;
-  margin-top: 8px;
-  padding-inline: 11px;
-  text-align: left;
+
+/* 입력 폼 다이어트 — 테두리 대신 얇은 선·세그먼트·알약 */
+.hetje-form { padding: 15px 15px 16px; border-color: #1e2b41; background: #0f1727; }
+.hetje-form h2 { margin-bottom: 12px; }
+.hetje-form button { min-height: 0; }
+.hetje-form button:hover:not(:disabled) { transform: none; }
+
+.hetje-seg {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 6px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #17212f;
 }
-.hold-chip strong { font-size: 12.5px; }
-.hold-chip span { font-size: 10.5px; }
-.hold-chip[aria-pressed="true"] { border-color: #2f6a5f; background: #10221f; }
-.hold-chip[aria-pressed="true"] strong { color: var(--mint); }
-.candle-hint { margin-top: 7px; color: #8b929d; font-size: 11px; line-height: 1.45; }
-.candle-hint.warn { color: #f8ce86; }
+.hetje-seg button {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #9aa8c0;
+  font-size: 12.5px;
+  font-weight: 720;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.hetje-seg button em { color: #6d7b93; font-size: 10px; font-style: normal; font-weight: 620; letter-spacing: 0; }
+.hetje-seg button[aria-pressed="true"] { background: #17383a; color: var(--mint); }
+.hetje-seg button[aria-pressed="true"] em { color: #74bda9; }
+.hetje-seg.side button.short[aria-pressed="true"] { background: #38191f; color: #ff9b9b; }
+.hetje-seg.side button.short[aria-pressed="true"] em { color: #c9858a; }
+
+.hetje-form .time-field {
+  gap: 1px;
+  padding: 2px 0 5px;
+  border: 0;
+  border-bottom: 1px solid #22304a;
+  border-radius: 0;
+  background: transparent;
+}
+.hetje-form .time-field:focus-within { border-bottom-color: var(--mint); }
+.hetje-form .time-field > span:first-child:not(.hetje-field-head) { color: #8593ab; font-size: 10.5px; font-weight: 620; }
+.hetje-form .time-field input { min-height: 30px; font-size: 17px; }
+.hetje-form .date-field input { font-size: 15px; font-weight: 660; }
+.hetje-form .name-field { margin-top: 14px; }
+.hetje-form .name-field input { font-size: 14px; }
+.hetje-form .name-field > span:first-child { font-size: 10.5px; }
+.hetje-search { margin-top: 0; }
+.hetje-form .coin-search { margin-top: 4px; }
+.hetje-form .coin-chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 9px;
+}
+.hetje-form .coin-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid #22304a;
+  border-radius: 999px;
+  background: transparent;
+}
+.hetje-form .coin-chip strong { font-size: 11.5px; font-weight: 720; letter-spacing: .01em; }
+.hetje-form .coin-chip span { display: none; }
+.hetje-form .coin-chip[aria-pressed="true"] { border-color: #2f6a5f; background: #14312f; }
+.hetje-form .coin-chip[aria-pressed="true"] span { color: #74bda9; }
+.hetje-form .coin-results { gap: 0; margin-top: 4px; border-top: 1px solid #1b2740; }
+.hetje-form .coin-option {
+  min-height: 34px;
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: 1px solid #1b2740;
+  border-radius: 0;
+  background: transparent;
+}
+.hetje-form .coin-option:hover:not(:disabled) { border-color: #2f6a5f; background: #121c2c; }
+.hetje-form .coin-option[aria-selected="true"] { border-color: #1b2740; background: transparent; }
+.hetje-form .coin-option strong { font-size: 12.5px; }
+
+.hetje-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: 12px; }
+.hetje-price > span { color: #8593ab; font-size: 10.5px; font-weight: 620; }
+.hetje-price strong { color: var(--mint); font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+.hetje-price small { color: #64718a; font-size: 10px; }
+.hetje-refresh {
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7fdcc8;
+}
+.hetje-refresh svg { display: block; width: 13px; height: 13px; }
+.hetje-refresh:hover:not(:disabled) { color: var(--mint); }
+
+.hetje-dates { margin-top: 13px; gap: 11px; }
+.hetje-field-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.hetje-field-head > span { color: #8593ab; font-size: 10.5px; font-weight: 620; }
+.hetje-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #7d8aa2;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.hetje-switch i {
+  position: relative;
+  width: 26px;
+  height: 15px;
+  border-radius: 999px;
+  background: #22304a;
+  transition: background .16s;
+}
+.hetje-switch i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #8b98b0;
+  transition: transform .16s, background .16s;
+}
+.hetje-switch[aria-checked="true"] { color: var(--mint); }
+.hetje-switch[aria-checked="true"] i { background: #1f5c50; }
+.hetje-switch[aria-checked="true"] i::after { transform: translateX(11px); background: var(--mint); }
+
+.hetje-lev { display: flex; align-items: center; gap: 9px; margin-top: 15px; }
+.hetje-lev-label { flex: 0 0 auto; color: #c3cbe0; font-size: 11.5px; font-weight: 680; letter-spacing: -.01em; }
+.hetje-pills { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; }
+.hetje-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid #22304a;
+  border-radius: 999px;
+  background: transparent;
+  color: #9aa8c0;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.hetje-pill[aria-pressed="true"] { border-color: #2f6a5f; background: #14312f; color: var(--mint); }
+.hetje-lev-fields { margin-top: 12px; }
+.hetje-form .candle-hint { margin-top: 6px; color: #6f7d94; font-size: 10.5px; }
+.hetje-form .candle-hint.warn { color: #d8ad63; }
 
 .hetje-card {
   position: relative;

@@ -142,7 +142,11 @@ function useDailyCandles(params, onPick) {
 }
 
 function priceHeadline(state, exchange) {
-  if (state.status === 'ok') return `${formatPrice(state.value, exchange)} ${exchange.unit}`
+  if (state.status === 'ok') {
+    return exchange.unit === '원'
+      ? `${formatPrice(state.value, exchange)}원`
+      : `${formatPrice(state.value, exchange)} ${exchange.unit}`
+  }
   if (state.status === 'loading') return '불러오는 중…'
   if (state.status === 'missing') return '이 마켓에 없는 종목이에요'
   if (state.status === 'error') return state.code === 'rate' ? '요청 한도에 걸렸어요' : '시세를 못 불러왔어요'
@@ -217,19 +221,37 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
   }
 
   return (
-    <section className="input-panel" aria-labelledby="hetje-input-title">
+    <section className="input-panel hetje-form" aria-labelledby="hetje-input-title">
       <h2 id="hetje-input-title">어느 종목에 물렸제?</h2>
-      <div className="choice-row cols-2" role="group" aria-label="거래소 선택">
+      <div className="hetje-seg" role="group" aria-label="거래소 선택">
         {Object.values(exchanges).map((item) => (
           <button
-            key={item.id} type="button" className="chip choice"
+            key={item.id} type="button"
             aria-pressed={params.market === item.id}
             onClick={() => chooseMarket(item.id)}
           >
-            <strong>{item.label}</strong>
-            <span>{item.market} 마켓</span>
+            {item.label}
+            <em>{item.market}</em>
           </button>
         ))}
+      </div>
+      <div className="hetje-seg side" role="group" aria-label="포지션">
+        <button
+          type="button" className="long"
+          aria-pressed={params.side !== 'short'}
+          onClick={() => onPick('side', 'long')}
+        >
+          롱
+          <em>매수</em>
+        </button>
+        <button
+          type="button" className="short"
+          aria-pressed={params.side === 'short'}
+          onClick={() => onPick('side', 'short')}
+        >
+          숏
+          <em>공매도</em>
+        </button>
       </div>
 
       <div className="coin-search">
@@ -248,6 +270,8 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
               <button
                 key={symbol} type="button" className="chip coin-chip"
                 aria-pressed={params.coin === symbol}
+                aria-label={coin?.ko ? `${symbol} ${coin.ko}` : symbol}
+                title={coin?.ko || symbol}
                 onClick={() => chooseCoin(coin ?? { symbol, ko: '' })}
               >
                 <strong>{symbol}</strong>
@@ -282,15 +306,21 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
         ) : null}
       </div>
 
-      <div className="price-bar">
-        <div className="price-now">
-          <span className="field-label">현재가 · {priceSourceLabel(params.market)}</span>
-          <strong>{priceHeadline(price, exchange)}</strong>
-          <small className="mono">
-            {price.status === 'ok' ? `${kstClock(new Date(price.at))} 기준 · 30초마다 갱신` : '공개 시세 API'}
-          </small>
-        </div>
-        <button type="button" className="price-refresh" onClick={price.reload}>새로고침</button>
+      <div className="hetje-price" role="status">
+        <span>현재가</span>
+        <strong>{priceHeadline(price, exchange)}</strong>
+        <button
+          type="button" className="hetje-refresh" onClick={price.reload}
+          aria-label="현재가 새로고침" title="현재가 새로고침"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M12.6 8a4.7 4.7 0 1 1-1.5-3.4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            <path d="M12.4 2.4v3.1H9.3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <small className="mono">
+          {price.status === 'ok' ? `${kstClock(new Date(price.at))} 기준` : priceSourceLabel(params.market)}
+        </small>
       </div>
       {price.status === 'error' ? (
         <p className="price-hint">
@@ -306,27 +336,7 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
         </p>
       ) : null}
 
-      <div className="choice-row cols-2" role="group" aria-label="포지션">
-        <button
-          type="button" className="chip choice side long"
-          aria-pressed={params.side !== 'short'}
-          onClick={() => onPick('side', 'long')}
-        >
-          <strong>롱</strong>
-          <span>매수 · 오르면 이득</span>
-        </button>
-        <button
-          type="button" className="chip choice side short"
-          aria-pressed={params.side === 'short'}
-          onClick={() => onPick('side', 'short')}
-        >
-          <strong>숏</strong>
-          <span>공매도 · 내리면 이득</span>
-        </button>
-      </div>
-
-      <p className="field-label">매매 시기</p>
-      <div className="time-grid">
+      <div className="time-grid hetje-dates">
         <label className="time-field date-field">
           <span>매수 날짜</span>
           <input
@@ -334,28 +344,29 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
             onChange={onChange} onBlur={onBlur}
           />
         </label>
-        <label className={`time-field date-field${holding ? ' is-off' : ''}`}>
-          <span>매도 날짜</span>
+        <div className={`time-field date-field${holding ? ' is-off' : ''}`}>
+          <span className="hetje-field-head">
+            <span>매도 날짜</span>
+            <button
+              type="button" role="switch" className="hetje-switch"
+              aria-checked={holding} aria-label="현재까지 보유 중"
+              onClick={toggleHolding}
+            >
+              보유 중<i aria-hidden="true" />
+            </button>
+          </span>
           <input
-            type="date" name="sellDate" value={holding ? today : params.sellDate}
+            type="date" name="sellDate" aria-label="매도 날짜" value={holding ? today : params.sellDate}
             min={params.buyDate} max={today} disabled={holding}
             onChange={onChange} onBlur={onBlur}
           />
-        </label>
+        </div>
       </div>
-      <button
-        type="button" className="chip hold-chip"
-        aria-pressed={holding}
-        onClick={toggleHolding}
-      >
-        <strong>{holding ? '현재까지 보유 중' : '보유 중으로 바꾸기'}</strong>
-        <span>{holding ? '현재가 기준으로 판독해요' : '매도 날짜·매도가로 판독해요'}</span>
-      </button>
       <p className={`candle-hint${candles.status === 'error' || candles.status === 'invalid' ? ' warn' : ''}`}>
         {candleHint(candles)}
       </p>
 
-      <div className="time-grid">
+      <div className="time-grid hetje-dates">
         <NumberField
           name="entry" label={`매수 가격 · ${exchange.market}`} value={params.entry}
           min={0} max={1000000000000} step="any" unit={exchange.unit} onChange={onChange} onBlur={onBlur}
@@ -367,19 +378,21 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
         />
       </div>
 
-      <p className="field-label">레버리지</p>
-      <div className="coin-chips lev-chips" role="group" aria-label="레버리지">
-        {leverageOptions.map((option) => (
-          <button
-            key={option} type="button" className="chip coin-chip"
-            aria-pressed={Number(params.lev) === option}
-            onClick={() => onPick('lev', String(option))}
-          >
-            <strong>{option}x</strong>
-          </button>
-        ))}
+      <div className="hetje-lev">
+        <span className="hetje-lev-label">레버리지</span>
+        <div className="hetje-pills" role="group" aria-label="레버리지">
+          {leverageOptions.map((option) => (
+            <button
+              key={option} type="button" className="hetje-pill"
+              aria-pressed={Number(params.lev) === option}
+              onClick={() => onPick('lev', String(option))}
+            >
+              {option}x
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="time-grid">
+      <div className="time-grid hetje-dates hetje-lev-fields">
         <NumberField
           name="lev" label="직접 입력" value={params.lev} min={1} max={maxLeverage} step={1}
           unit="배" onChange={onChange} onBlur={onBlur}
