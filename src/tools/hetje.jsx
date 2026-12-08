@@ -409,7 +409,7 @@ function HetjeChart({ plan }) {
   const height = 136
   const top = 17
   const bottom = height - 15
-  const toX = (x) => 2 + x * (width - 4)
+  const toX = (x) => 6 + x * (width - 12)
   const toY = (y) => top + y * (bottom - top)
   const line = chart.points.map((point, index) => `${index ? 'L' : 'M'}${toX(point.x).toFixed(1)},${toY(point.y).toFixed(1)}`).join(' ')
   const area = `${line} L${toX(1).toFixed(1)},${bottom} L${toX(0).toFixed(1)},${bottom} Z`

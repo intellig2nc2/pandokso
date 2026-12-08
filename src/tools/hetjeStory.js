@@ -229,11 +229,11 @@ function paintStory(ctx, plan, chart, image, badge) {
   ctx.textAlign = 'left'
 
   // 차트
-  drawChart(ctx, plan, chart, { x0: M, x1: W - M, y0: 600, y1: 1012 })
+  drawChart(ctx, plan, chart, { x0: M + 12, x1: W - M - 12, y0: 596, y1: 1136 })
 
   // 구분선
   ctx.fillStyle = LINE
-  ctx.fillRect(M, 1112, W - M * 2, 2)
+  ctx.fillRect(M, 1236, W - M * 2, 2)
 
   // 3열 요약
   const columns = [
@@ -247,15 +247,15 @@ function paintStory(ctx, plan, chart, image, badge) {
     ctx.textAlign = index === 2 ? 'right' : 'left'
     ctx.font = font(600, 28)
     ctx.fillStyle = MUTED
-    ctx.fillText(column.label, index === 2 ? x + colWidth : x, 1180)
+    ctx.fillText(column.label, index === 2 ? x + colWidth : x, 1306)
     ctx.font = font(800, 42)
     ctx.fillStyle = INK
-    ctx.fillText(column.value, index === 2 ? x + colWidth : x, 1244)
+    ctx.fillText(column.value, index === 2 ? x + colWidth : x, 1370)
   })
   ctx.textAlign = 'left'
 
   ctx.fillStyle = LINE
-  ctx.fillRect(M, 1320, W - M * 2, 2)
+  ctx.fillRect(M, 1446, W - M * 2, 2)
 
   // 멘트
   const message = `“${messageFor(plan.tier, plan.seed)}”`
@@ -263,7 +263,7 @@ function paintStory(ctx, plan, chart, image, badge) {
   const lines = wrapLines(ctx, message, W - M * 2).slice(0, 3)
   ctx.fillStyle = INK
   lines.forEach((row, index) => {
-    ctx.fillText(row, M, 1412 + index * 86)
+    ctx.fillText(row, M, 1544 + index * 88)
   })
 
   // 푸터
