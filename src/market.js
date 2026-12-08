@@ -93,14 +93,17 @@ function tidyCandles(list) {
   return [...seen.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)))
 }
 
-export async function fetchUpbitCandles(symbol, from, to, signal) {
+// 업비트·빗썸은 공개 일봉 API 모양이 같아 같은 함수로 읽는다.
+const BITHUMB = 'https://api.bithumb.com'
+
+async function fetchKrwCandles(host, label, symbol, from, to, signal) {
   const ask = async (endDate, count) => {
     const query = new URLSearchParams({
       market: `KRW-${symbol}`, count: String(count), to: `${shiftISO(endDate, 1)}T00:00:00`,
     })
-    const res = await fetch(`${UPBIT}/v1/candles/days?${query}`, { signal })
+    const res = await fetch(`${host}/v1/candles/days?${query}`, { signal })
     if (res.status === 404) return []
-    if (!res.ok) throw httpError('업비트 일봉', res.status)
+    if (!res.ok) throw httpError(`${label} 일봉`, res.status)
     const data = await res.json()
     if (!Array.isArray(data)) return []
     return data.map((row) => ({
@@ -119,6 +122,14 @@ export async function fetchUpbitCandles(symbol, from, to, signal) {
     if (head.length) list = tidyCandles([...head, ...list])
   }
   return list
+}
+
+export function fetchUpbitCandles(symbol, from, to, signal) {
+  return fetchKrwCandles(UPBIT, '업비트', symbol, from, to, signal)
+}
+
+export function fetchBithumbCandles(symbol, from, to, signal) {
+  return fetchKrwCandles(BITHUMB, '빗썸', symbol, from, to, signal)
 }
 
 export async function fetchBinanceCandles(symbol, from, to, signal) {
@@ -152,10 +163,23 @@ export async function fetchBinanceCandles(symbol, from, to, signal) {
   return list
 }
 
-export function fetchCandles(market, symbol, from, to, signal) {
-  return market === 'binance'
-    ? fetchBinanceCandles(symbol, from, to, signal)
-    : fetchUpbitCandles(symbol, from, to, signal)
+// 업비트가 요청 한도로 막히면 빗썸 일봉으로 대신 채운다. 어디서 받았는지 함께 돌려준다.
+export async function fetchCandles(market, symbol, from, to, signal) {
+  if (market === 'binance') {
+    const list = await fetchBinanceCandles(symbol, from, to, signal)
+    return { list, source: list.length ? 'binance' : 'none' }
+  }
+  try {
+    const list = await fetchUpbitCandles(symbol, from, to, signal)
+    if (list.length) return { list, source: 'upbit' }
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+  }
+  const list = await fetchBithumbCandles(symbol, from, to, signal).catch((error) => {
+    if (error?.name === 'AbortError') throw error
+    return []
+  })
+  return { list, source: list.length ? 'bithumb' : 'none' }
 }
 
 export function priceSourceLabel(market) {

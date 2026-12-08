@@ -71,7 +71,7 @@ function useLivePrice(market, coin, onLive) {
 // 매수일·매도일 사이 일봉을 받아 매수가·매도가를 채운다.
 // 실패하면 비워 두고 직접 입력한 값으로 계산한다.
 function useDailyCandles(params, onPick) {
-  const [state, setState] = useState({ status: 'idle', key: '', count: 0, code: '' })
+  const [state, setState] = useState({ status: 'idle', key: '', count: 0, code: '', source: '' })
   const latest = useRef({ params, onPick })
   const autoRef = useRef({ entry: '', manual: '', entryKey: '', exitKey: '' })
   latest.current = { params, onPick }
@@ -84,27 +84,27 @@ function useDailyCandles(params, onPick) {
 
   useEffect(() => {
     if (!range.valid) {
-      setState({ status: 'invalid', key: '', count: 0, code: '' })
+      setState({ status: 'invalid', key: '', count: 0, code: '', source: '' })
       return undefined
     }
     const key = candleKey(params.market, params.coin, range.from, range.to)
     const cached = cachedCandles(key)
     if (cached.length) {
-      setState({ status: 'ok', key, count: cached.length, code: '' })
+      setState({ status: 'ok', key, count: cached.length, code: '', source: '' })
       return undefined
     }
     let alive = true
     const controller = new AbortController()
-    setState({ status: 'loading', key, count: 0, code: '' })
+    setState({ status: 'loading', key, count: 0, code: '', source: '' })
     fetchCandles(params.market, params.coin, range.from, range.to, controller.signal)
-      .then((list) => {
+      .then(({ list, source }) => {
         if (!alive) return
         rememberCandles(key, list)
-        setState({ status: list.length ? 'ok' : 'empty', key, count: list.length, code: '' })
+        setState({ status: list.length ? 'ok' : 'empty', key, count: list.length, code: '', source })
       })
       .catch((error) => {
         if (!alive || error?.name === 'AbortError') return
-        setState({ status: 'error', key, count: 0, code: error?.code ?? 'http' })
+        setState({ status: 'error', key, count: 0, code: error?.code ?? 'http', source: '' })
       })
     return () => {
       alive = false
@@ -151,9 +151,13 @@ function priceHeadline(state, exchange) {
 
 function candleHint(state) {
   if (state.status === 'loading') return '일봉을 불러오는 중…'
-  if (state.status === 'ok') return `${state.count}일치 일봉 종가로 매수·매도 가격을 채웠어요. 직접 고쳐도 돼요.`
+  if (state.status === 'ok') {
+    return state.source === 'bithumb'
+      ? `${state.count}일치 빗썸 일봉 종가로 채웠어요. 업비트 시세와 조금 다를 수 있어요.`
+      : `${state.count}일치 일봉 종가로 매수·매도 가격을 채웠어요. 직접 고쳐도 돼요.`
+  }
   if (state.status === 'invalid') return '매도 날짜가 매수 날짜보다 앞서요.'
-  if (state.status === 'empty') return '이 구간에는 일봉이 없어요. 가격을 직접 넣어 주세요.'
+  if (state.status === 'empty') return '이 구간 일봉을 못 받았어요. 가격을 직접 넣어 주세요.'
   if (state.status === 'error') {
     return state.code === 'rate'
       ? '거래소가 일봉 요청을 잠시 막았어요. 가격을 직접 넣어도 계산돼요.'
