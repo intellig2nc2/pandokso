@@ -417,6 +417,8 @@ function HetjeChart({ plan }) {
   const buyY = toY(chart.buy.y)
   const sellY = toY(chart.sell.y)
   const liqY = chart.liq ? toY(chart.liq.y) : null
+  // 숏은 청산선이 매수 지점 위에 그려져 매수 라벨과 겹친다. 그때는 청산가를 오른쪽에 붙인다.
+  const liqRight = Boolean(chart.liq) && chart.liq.y < chart.buy.y
   const buyLabelY = buyY - 8 < top + 8 ? buyY + 16 : buyY - 8
   const sellLabelY = sellY - 8 < top + 8 ? sellY + 16 : sellY - 8
 
@@ -436,7 +438,10 @@ function HetjeChart({ plan }) {
               x1="2" x2={width - 2} y1={liqY} y2={liqY}
               stroke="#ff4d4d" strokeWidth="1" strokeDasharray="4 3" opacity="0.9"
             />
-            <text x="3" y={Math.min(bottom + 10, liqY + 11)} className="hetje-chart-liq">
+            <text
+              x={liqRight ? width - 3 : 3} y={Math.min(bottom + 10, liqY + 11)}
+              textAnchor={liqRight ? 'end' : 'start'} className="hetje-chart-liq"
+            >
               청산가 {formatPrice(chart.liq.price, plan.exchange)}
             </text>
           </>

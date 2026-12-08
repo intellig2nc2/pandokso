@@ -122,8 +122,15 @@ function drawChart(ctx, plan, chart, box) {
     ctx.restore()
     ctx.fillStyle = DOWN
     ctx.font = font(600, 30)
+    // 숏은 청산선이 매수 지점 위에 와서 매수 라벨과 겹친다. 그때는 오른쪽 정렬.
+    const onRight = chart.liq.y < chart.buy.y
+    ctx.textAlign = onRight ? 'right' : 'left'
+    ctx.fillText(
+      `청산가 ${formatPrice(chart.liq.price, plan.exchange)}`,
+      onRight ? x1 : x0,
+      Math.min(y1 + 2, liqY + 44),
+    )
     ctx.textAlign = 'left'
-    ctx.fillText(`청산가 ${formatPrice(chart.liq.price, plan.exchange)}`, x0, Math.min(y1 + 2, liqY + 44))
   }
 
   // 가격 선
