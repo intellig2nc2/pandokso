@@ -667,6 +667,7 @@ dialog button { display: block; margin: 16px 0 0 auto; min-width: 64px; color: v
 .hetje-side { color: #00e58f; font-size: 13px; font-style: normal; font-weight: 800; letter-spacing: -.01em; }
 .hetje-side.short { color: #ff5c5c; }
 .hetje-rate { margin-top: 6px; font-size: clamp(38px, 12.5vw, 52px); line-height: 1; font-weight: 860; letter-spacing: -.05em; white-space: nowrap; }
+.hetje-rate.long { font-size: clamp(30px, 9.4vw, 40px); }
 .hetje-rate.up { color: #00e58f; }
 .hetje-rate.down { color: #ff5c5c; }
 .hetje-pnl { margin-top: 7px; color: #c8ccd4; font-size: 12.5px; font-weight: 600; }

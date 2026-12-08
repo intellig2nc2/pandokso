@@ -460,6 +460,7 @@ export function Result({ params, onPick }) {
   const badge = badgeFor(plan.grade.id)
   const message = messageFor(plan.tier, params.seed)
   const up = !plan.liquidated && plan.rate >= 0
+  const rateText = plan.liquidated ? '−100.0%' : formatPercent(plan.rate)
   return (
     <div className="hetje-result">
       <article className="hetje-card" aria-label="했제와 그랬제 판독 결과">
@@ -469,8 +470,8 @@ export function Result({ params, onPick }) {
             <strong>{plan.symbol} / {plan.exchange.market}</strong>
             <em className={`hetje-side ${plan.side}`}>{plan.side === 'long' ? 'LONG' : 'SHORT'} {plan.lev}x</em>
           </p>
-          <p className={`hetje-rate ${up ? 'up' : 'down'}`}>
-            {plan.liquidated ? '−100.0%' : formatPercent(plan.rate)}
+          <p className={`hetje-rate ${up ? 'up' : 'down'}${rateText.length > 7 ? ' long' : ''}`}>
+            {rateText}
           </p>
           <p className="hetje-pnl">
             {plan.liquidated
