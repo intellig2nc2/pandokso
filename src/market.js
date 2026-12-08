@@ -65,6 +65,99 @@ export async function fetchUpbitMarkets(signal) {
   return pending
 }
 
+// ── 일봉 ────────────────────────────────────────────────
+// 매수일~매도일 종가를 거래소 공개 캔들 API에서 받아 온다.
+// 한 번에 받을 수 있는 봉 수가 정해져 있어, 구간이 길면 마지막 구간만 받고
+// 매수일 종가만 따로 한 번 더 물어본다(최대 두 번 요청).
+const DAY = 86400000
+
+function shiftISO(iso, days) {
+  const base = new Date(`${iso}T00:00:00Z`)
+  if (Number.isNaN(base.getTime())) return iso
+  base.setUTCDate(base.getUTCDate() + days)
+  return base.toISOString().slice(0, 10)
+}
+
+function diffDays(from, to) {
+  const start = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+  if (Number.isNaN(start) || Number.isNaN(end)) return 0
+  return Math.max(0, Math.round((end - start) / DAY))
+}
+
+function tidyCandles(list) {
+  const seen = new Map()
+  for (const row of list) {
+    if (row?.date && Number.isFinite(row.close) && row.close > 0) seen.set(row.date, row)
+  }
+  return [...seen.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)))
+}
+
+export async function fetchUpbitCandles(symbol, from, to, signal) {
+  const ask = async (endDate, count) => {
+    const query = new URLSearchParams({
+      market: `KRW-${symbol}`, count: String(count), to: `${shiftISO(endDate, 1)}T00:00:00`,
+    })
+    const res = await fetch(`${UPBIT}/v1/candles/days?${query}`, { signal })
+    if (res.status === 404) return []
+    if (!res.ok) throw httpError('업비트 일봉', res.status)
+    const data = await res.json()
+    if (!Array.isArray(data)) return []
+    return data.map((row) => ({
+      date: String(row.candle_date_time_kst ?? '').slice(0, 10),
+      open: Number(row.opening_price),
+      high: Number(row.high_price),
+      low: Number(row.low_price),
+      close: Number(row.trade_price),
+    })).filter((row) => row.date && row.date <= to)
+  }
+  const days = diffDays(from, to)
+  let list = tidyCandles(await ask(to, Math.min(200, days + 2)))
+  // 구간이 200봉보다 길면 매수일 종가가 빠지므로 한 번 더 받아 앞에 붙인다.
+  if (list.length && list[0].date > from) {
+    const head = tidyCandles(await ask(from, 2)).filter((row) => row.date <= from)
+    if (head.length) list = tidyCandles([...head, ...list])
+  }
+  return list
+}
+
+export async function fetchBinanceCandles(symbol, from, to, signal) {
+  const ask = async (startDate, limit) => {
+    const query = new URLSearchParams({
+      symbol: `${symbol}USDT`,
+      interval: '1d',
+      startTime: String(Date.parse(`${startDate}T00:00:00Z`)),
+      endTime: String(Date.parse(`${shiftISO(to, 1)}T00:00:00Z`) - 1),
+      limit: String(limit),
+    })
+    const res = await fetch(`${BINANCE}/api/v3/klines?${query}`, { signal })
+    if (res.status === 400) return []
+    if (!res.ok) throw httpError('바이낸스 일봉', res.status)
+    const data = await res.json()
+    if (!Array.isArray(data)) return []
+    return data.map((row) => ({
+      date: new Date(Number(row[0])).toISOString().slice(0, 10),
+      open: Number(row[1]),
+      high: Number(row[2]),
+      low: Number(row[3]),
+      close: Number(row[4]),
+    })).filter((row) => row.date && row.date <= to)
+  }
+  const days = diffDays(from, to)
+  let list = tidyCandles(await ask(from, Math.min(1000, days + 2)))
+  if (list.length && list[0].date > from) {
+    const head = tidyCandles(await ask(from, 1)).filter((row) => row.date <= from)
+    if (head.length) list = tidyCandles([...head, ...list])
+  }
+  return list
+}
+
+export function fetchCandles(market, symbol, from, to, signal) {
+  return market === 'binance'
+    ? fetchBinanceCandles(symbol, from, to, signal)
+    : fetchUpbitCandles(symbol, from, to, signal)
+}
+
 export function priceSourceLabel(market) {
   return market === 'binance' ? '바이낸스 USDT' : '업비트 KRW'
 }

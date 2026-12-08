@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  chipPrice, exchanges, formatMoneyShort, formatPercent, formatPrice, hetjePlan, leverageOptions,
-  maxLeverage, messageFor, quickCoins, searchCoins,
+  cachedCandles, candleKey, chipPrice, closeOn, dateLabel, dateRange, dateShort, exchanges,
+  formatMoneyExact, formatMoneyTick, formatMoneyTickUnit, formatPercent, formatPrice, hetjeChart, hetjePlan, leverageOptions,
+  maxLeverage, messageFor, quickCoins, rememberCandles, searchCoins, todayISO,
 } from '../calculators/hetje.js'
-import { fetchBinancePrice, fetchUpbitMarkets, fetchUpbitPrice, kstClock, priceSourceLabel } from '../market.js'
+import { fetchBinancePrice, fetchCandles, fetchUpbitMarkets, fetchUpbitPrice, kstClock, priceSourceLabel } from '../market.js'
+import { badgeFor, hexClipPath } from '../assets/badges/index.js'
+import { renderStoryBlob } from './hetjeStory.js'
 import { NumberField } from '../ui/fields.jsx'
-import { Readout, RowList } from '../ui/Readout.jsx'
-import { StoryFrame } from '../ui/StoryFrame.jsx'
+import { RowList } from '../ui/Readout.jsx'
+
+export { renderStoryBlob }
 
 // 30초에 한 번 다시 읽되, 거래소가 요청 한도(429)로 막으면 2분 쉰 뒤에 다시 시도한다.
 // 실패해도 수동 입력으로 계속 계산할 수 있다.
@@ -64,6 +68,79 @@ function useLivePrice(market, coin, onLive) {
   return { ...state, reload: () => setTick((value) => value + 1) }
 }
 
+// 매수일·매도일 사이 일봉을 받아 매수가·매도가를 채운다.
+// 실패하면 비워 두고 직접 입력한 값으로 계산한다.
+function useDailyCandles(params, onPick) {
+  const [state, setState] = useState({ status: 'idle', key: '', count: 0, code: '' })
+  const latest = useRef({ params, onPick })
+  const autoRef = useRef({ entry: '', manual: '', entryKey: '', exitKey: '' })
+  latest.current = { params, onPick }
+
+  const range = dateRange(params)
+  const holding = params.holding !== '0'
+  const exitDate = holding ? todayISO() : range.to
+  const entryKey = `${params.market}:${params.coin}:${range.from}`
+  const exitKey = `${params.market}:${params.coin}:${exitDate}`
+
+  useEffect(() => {
+    if (!range.valid) {
+      setState({ status: 'invalid', key: '', count: 0, code: '' })
+      return undefined
+    }
+    const key = candleKey(params.market, params.coin, range.from, range.to)
+    const cached = cachedCandles(key)
+    if (cached.length) {
+      setState({ status: 'ok', key, count: cached.length, code: '' })
+      return undefined
+    }
+    let alive = true
+    const controller = new AbortController()
+    setState({ status: 'loading', key, count: 0, code: '' })
+    fetchCandles(params.market, params.coin, range.from, range.to, controller.signal)
+      .then((list) => {
+        if (!alive) return
+        rememberCandles(key, list)
+        setState({ status: list.length ? 'ok' : 'empty', key, count: list.length, code: '' })
+      })
+      .catch((error) => {
+        if (!alive || error?.name === 'AbortError') return
+        setState({ status: 'error', key, count: 0, code: error?.code ?? 'http' })
+      })
+    return () => {
+      alive = false
+      controller.abort()
+    }
+  }, [params.market, params.coin, range.from, range.to, range.valid])
+
+  // 일봉이 도착하면 그날 종가로 매수가·매도가를 채운다.
+  // 손으로 고친 값은 날짜·종목을 바꾸기 전까지 건드리지 않는다.
+  useEffect(() => {
+    if (state.status !== 'ok') return
+    const list = cachedCandles(state.key)
+    if (!list.length) return
+    const { params: current, onPick: pick } = latest.current
+    const auto = autoRef.current
+    const patch = {}
+    const buyClose = closeOn(list, range.from)
+    if (buyClose && (auto.entryKey !== entryKey || !current.entry || current.entry === auto.entry)) {
+      patch.entry = chipPrice(buyClose)
+    }
+    if (current.holding === '0') {
+      const sellClose = closeOn(list, exitDate)
+      if (sellClose && (auto.exitKey !== exitKey || !current.manual || current.manual === auto.manual)) {
+        patch.manual = chipPrice(sellClose)
+      }
+    }
+    auto.entryKey = entryKey
+    auto.exitKey = exitKey
+    if (patch.entry) auto.entry = patch.entry
+    if (patch.manual) auto.manual = patch.manual
+    if (Object.keys(patch).length) pick(patch)
+  }, [state.status, state.key, entryKey, exitKey, range.from, exitDate])
+
+  return { ...state, range, exitDate }
+}
+
 function priceHeadline(state, exchange) {
   if (state.status === 'ok') return `${formatPrice(state.value, exchange)} ${exchange.unit}`
   if (state.status === 'loading') return '불러오는 중…'
@@ -72,12 +149,28 @@ function priceHeadline(state, exchange) {
   return '—'
 }
 
+function candleHint(state) {
+  if (state.status === 'loading') return '일봉을 불러오는 중…'
+  if (state.status === 'ok') return `${state.count}일치 일봉 종가로 매수·매도 가격을 채웠어요. 직접 고쳐도 돼요.`
+  if (state.status === 'invalid') return '매도 날짜가 매수 날짜보다 앞서요.'
+  if (state.status === 'empty') return '이 구간에는 일봉이 없어요. 가격을 직접 넣어 주세요.'
+  if (state.status === 'error') {
+    return state.code === 'rate'
+      ? '거래소가 일봉 요청을 잠시 막았어요. 가격을 직접 넣어도 계산돼요.'
+      : '일봉을 못 받았어요. 가격을 직접 넣어도 계산돼요.'
+  }
+  return ''
+}
+
 export function Inputs({ params, onChange, onPick, onBlur }) {
   const exchange = exchanges[params.market] ?? exchanges.upbit
   const [query, setQuery] = useState('')
   const [markets, setMarkets] = useState([])
   const marketsAsked = useRef(false)
   const price = useLivePrice(params.market, params.coin, onPick)
+  const candles = useDailyCandles(params, onPick)
+  const holding = params.holding !== '0'
+  const today = todayISO()
 
   useEffect(() => {
     marketsAsked.current = false
@@ -95,23 +188,9 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
     return () => { alive = false }
   }, [query, params.market])
 
-  // 비어 있는 진입가는 처음 뜬 현재가로 채워 준다.
-  useEffect(() => {
-    if (params.entry || !price.value) return
-    onPick('entry', String(price.value))
-  }, [price.value])
-
   const results = useMemo(() => searchCoins(query, markets), [query, markets])
   const ticker = query.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
   const showTicker = ticker.length >= 2 && !results.some((coin) => coin.symbol === ticker)
-  const entryPresets = price.value
-    ? [
-      { label: '현재가', value: price.value },
-      { label: '+5%', value: price.value * 1.05 },
-      { label: '−5%', value: price.value * 0.95 },
-      { label: '−10%', value: price.value * 0.9 },
-    ]
-    : []
 
   function chooseMarket(id) {
     if (id === params.market) return
@@ -129,9 +208,13 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
     setQuery('')
   }
 
+  function toggleHolding() {
+    onPick({ holding: holding ? '0' : '1', manual: '' })
+  }
+
   return (
     <section className="input-panel" aria-labelledby="hetje-input-title">
-      <h2 id="hetje-input-title">어느 숲에서 놀까요?</h2>
+      <h2 id="hetje-input-title">어느 종목에 물렸제?</h2>
       <div className="choice-row cols-2" role="group" aria-label="거래소 선택">
         {Object.values(exchanges).map((item) => (
           <button
@@ -219,13 +302,6 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
         </p>
       ) : null}
 
-      <div className="time-grid one">
-        <NumberField
-          name="manual" label="현재가 직접 입력 (선택)" value={params.manual}
-          min={0} max={1000000000000} step="any" unit={exchange.unit} onChange={onChange} onBlur={onBlur}
-        />
-      </div>
-
       <div className="choice-row cols-2" role="group" aria-label="포지션">
         <button
           type="button" className="chip choice side long"
@@ -245,25 +321,47 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
         </button>
       </div>
 
-      <div className="time-grid one">
+      <p className="field-label">매매 시기</p>
+      <div className="time-grid">
+        <label className="time-field date-field">
+          <span>매수 날짜</span>
+          <input
+            type="date" name="buyDate" value={params.buyDate} max={today}
+            onChange={onChange} onBlur={onBlur}
+          />
+        </label>
+        <label className={`time-field date-field${holding ? ' is-off' : ''}`}>
+          <span>매도 날짜</span>
+          <input
+            type="date" name="sellDate" value={holding ? today : params.sellDate}
+            min={params.buyDate} max={today} disabled={holding}
+            onChange={onChange} onBlur={onBlur}
+          />
+        </label>
+      </div>
+      <button
+        type="button" className="chip hold-chip"
+        aria-pressed={holding}
+        onClick={toggleHolding}
+      >
+        <strong>{holding ? '현재까지 보유 중' : '보유 중으로 바꾸기'}</strong>
+        <span>{holding ? '현재가 기준으로 판독해요' : '매도 날짜·매도가로 판독해요'}</span>
+      </button>
+      <p className={`candle-hint${candles.status === 'error' || candles.status === 'invalid' ? ' warn' : ''}`}>
+        {candleHint(candles)}
+      </p>
+
+      <div className="time-grid">
         <NumberField
-          name="entry" label={`매수(진입) 가격 · ${exchange.market}`} value={params.entry}
+          name="entry" label={`매수 가격 · ${exchange.market}`} value={params.entry}
           min={0} max={1000000000000} step="any" unit={exchange.unit} onChange={onChange} onBlur={onBlur}
         />
+        <NumberField
+          name="manual" label={holding ? '현재가 직접 입력 (선택)' : `매도 가격 · ${exchange.market}`}
+          value={params.manual} min={0} max={1000000000000} step="any"
+          unit={exchange.unit} onChange={onChange} onBlur={onBlur}
+        />
       </div>
-      {entryPresets.length ? (
-        <div className="coin-chips entry-chips" role="group" aria-label="진입가 빠른 선택">
-          {entryPresets.map((preset) => (
-            <button
-              key={preset.label} type="button" className="chip coin-chip"
-              onClick={() => onPick('entry', chipPrice(preset.value))}
-            >
-              <strong>{preset.label}</strong>
-              <span>{formatPrice(preset.value, exchange)}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
 
       <p className="field-label">레버리지</p>
       <div className="coin-chips lev-chips" role="group" aria-label="레버리지">
@@ -289,7 +387,7 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
         />
       </div>
       <label className="time-field name-field">
-        <span>탑승자 이름 / 아이디 <span className="optional">선택</span></span>
+        <span>닉네임 <span className="optional">선택</span></span>
         <input
           type="text" name="rider" value={params.rider} maxLength={16}
           placeholder="@sukkuppi 또는 닉네임" autoComplete="off" spellCheck={false}
@@ -300,29 +398,113 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
   )
 }
 
+function HetjeChart({ plan }) {
+  const candles = cachedCandles(plan.chartKey)
+  const chart = useMemo(() => hetjeChart(plan, candles), [plan, candles])
+  const width = 320
+  const height = 136
+  const top = 17
+  const bottom = height - 15
+  const toX = (x) => 2 + x * (width - 4)
+  const toY = (y) => top + y * (bottom - top)
+  const line = chart.points.map((point, index) => `${index ? 'L' : 'M'}${toX(point.x).toFixed(1)},${toY(point.y).toFixed(1)}`).join(' ')
+  const area = `${line} L${toX(1).toFixed(1)},${bottom} L${toX(0).toFixed(1)},${bottom} Z`
+  const stroke = chart.up ? '#00e58f' : '#ff5c5c'
+  const buyY = toY(chart.buy.y)
+  const sellY = toY(chart.sell.y)
+  const liqY = chart.liq ? toY(chart.liq.y) : null
+  const buyLabelY = buyY - 8 < top + 8 ? buyY + 16 : buyY - 8
+  const sellLabelY = sellY - 8 < top + 8 ? sellY + 16 : sellY - 8
+
+  return (
+    <div className="hetje-chart">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${plan.name} 가격 추이`}>
+        <defs>
+          <linearGradient id="hetje-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={stroke} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill="url(#hetje-fill)" />
+        {liqY !== null ? (
+          <>
+            <line
+              x1="2" x2={width - 2} y1={liqY} y2={liqY}
+              stroke="#ff4d4d" strokeWidth="1" strokeDasharray="4 3" opacity="0.9"
+            />
+            <text x="3" y={Math.min(bottom + 10, liqY + 11)} className="hetje-chart-liq">
+              청산가 {formatPrice(chart.liq.price, plan.exchange)}
+            </text>
+          </>
+        ) : null}
+        <path d={line} fill="none" stroke={stroke} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={toX(0)} cy={buyY} r="3.2" fill="#59a6ff" stroke="#050506" strokeWidth="1.4" />
+        <circle cx={toX(1)} cy={sellY} r="3.2" fill={stroke} stroke="#050506" strokeWidth="1.4" />
+        <text x="3" y={buyLabelY} className="hetje-chart-tag">매수 {dateShort(chart.buy.date)}</text>
+        <text x={width - 3} y={sellLabelY} textAnchor="end" className="hetje-chart-tag">매도 {dateShort(chart.sell.date)}</text>
+      </svg>
+      {chart.synthetic ? (
+        <p className="hetje-chart-note">일봉을 못 받아 매수가 → 매도가 직선으로 그렸어요.</p>
+      ) : null}
+    </div>
+  )
+}
+
 export function Result({ params, onPick }) {
   const plan = hetjePlan(params)
-  if (!plan.ready) return <p className="empty-ticket" role="status">{plan.waiting}</p>
+  if (!plan.ready) return <p className="hetje-wait" role="status">{plan.waiting}</p>
+  const badge = badgeFor(plan.grade.id)
   const message = messageFor(plan.tier, params.seed)
+  const up = !plan.liquidated && plan.rate >= 0
   return (
-    <Readout
-      tag="했제와 그랬제"
-      badge={`${plan.sideLabel} ${plan.lev}x`}
-      kicker={`${plan.name} · ${plan.sideLabel} ${plan.lev}배 · ${plan.exchange.market}`}
-      value={plan.liquidated ? '💀 −100.0%' : formatPercent(plan.rate)}
-      valueNote={`진입 ${formatPrice(plan.entry, plan.exchange)} → 현재 ${formatPrice(plan.current, plan.exchange)} ${plan.exchange.unit}`}
-      sub={plan.headline}
-      rows={plan.rows}
-      verdict={plan.verdict}
-      stamp={{ label: 'HETJE', value: '08' }}
-    >
-      <div className="hetje-grade">
-        <span className="grade-tag mono">등급</span>
-        <strong className={`grade-name tone-${plan.grade.tone}`}>{plan.grade.label}</strong>
-        <small>{plan.grade.note}</small>
-      </div>
-      <div className={`hetje-note ${plan.tier}`}>
-        <p>{message}</p>
+    <div className="hetje-result">
+      <article className="hetje-card" aria-label="했제와 그랬제 판독 결과">
+        <header className="hetje-head">
+          <p className="hetje-no"><span className="mono">NO.08</span><i aria-hidden="true">/</i>했제와 그랬제</p>
+          <p className="hetje-pair">
+            <strong>{plan.symbol} / {plan.exchange.market}</strong>
+            <em className={`hetje-side ${plan.side}`}>{plan.side === 'long' ? 'LONG' : 'SHORT'} {plan.lev}x</em>
+          </p>
+          <p className={`hetje-rate ${up ? 'up' : 'down'}`}>
+            {plan.liquidated ? '−100.0%' : formatPercent(plan.rate)}
+          </p>
+          <p className="hetje-pnl">
+            {plan.liquidated
+              ? `원금 전액 손실 · 평가금 ${formatMoneyTickUnit(0, plan.exchange)}`
+              : `${formatMoneyExact(plan.pnl, plan.exchange)} ${plan.pnl > 0 ? '수익' : plan.pnl < 0 ? '손실' : '본전'} · 평가금 ${formatMoneyTickUnit(plan.value, plan.exchange)}`}
+          </p>
+        </header>
+        <div className="hetje-badge">
+          <img
+            src={badge.src} alt={`${plan.grade.label} 등급 배지`}
+            style={{ clipPath: hexClipPath(badge.hex) }}
+          />
+          <strong className={`tone-${plan.grade.tone}`}>{plan.grade.label}</strong>
+        </div>
+        <HetjeChart plan={plan} />
+        <dl className="hetje-summary">
+          <div>
+            <dt>매수 {dateLabel(plan.buyDate)}</dt>
+            <dd>{formatPrice(plan.entry, plan.exchange)}{plan.exchange.market === 'KRW' ? '원' : ''}</dd>
+          </div>
+          <div>
+            <dt>매도 {dateLabel(plan.exitDate)}</dt>
+            <dd>{formatPrice(plan.current, plan.exchange)}{plan.exchange.market === 'KRW' ? '원' : ''}</dd>
+          </div>
+          <div>
+            <dt>원금 → 평가금</dt>
+            <dd>{formatMoneyTick(plan.principal, plan.exchange)} → {formatMoneyTick(plan.value, plan.exchange)}</dd>
+          </div>
+        </dl>
+        <blockquote className="hetje-quote">“{message}”</blockquote>
+        <footer className="hetje-foot">
+          <span>판독소 · pandokso.pages.dev</span>
+          <span>{plan.rider ? `@${plan.rider.replace(/^@/, '')}` : '@sukkuppi'}</span>
+        </footer>
+      </article>
+      <div className="hetje-toolbar">
+        <span className={`pill ${plan.verdict.level}`}>{plan.verdict.label}</span>
+        <p>{plan.verdict.text}</p>
         <button
           type="button" className="reroll"
           onClick={() => onPick('seed', String(Number(params.seed || 0) + 1))}
@@ -330,8 +512,7 @@ export function Result({ params, onPick }) {
           멘트 다시 뽑기 ⟳
         </button>
       </div>
-      {plan.rider ? <p className="rider-line mono">탑승자 {plan.rider}</p> : null}
-    </Readout>
+    </div>
   )
 }
 
@@ -344,12 +525,12 @@ export function Plan({ params }) {
       <div className="plan-head">
         <div className="plan-mark" aria-hidden="true">⇅</div>
         <div>
-          <h2 id="hetje-plan-title">청산까지 남은 빵가루</h2>
+          <h2 id="hetje-plan-title">청산까지 남은 여유</h2>
           <p>
             {plan.liqDistance <= 0
-              ? '이미 청산선을 넘었어요. 오븐 문이 닫혔제'
+              ? '이미 청산선을 넘었어요. 이 자리에서 끝났제'
               : plan.liqPrice
-                ? `현재가에서 ${room.toFixed(1)}%만 더 가면 오븐 문이 열려요`
+                ? `현재가에서 ${room.toFixed(1)}%만 더 가면 청산이에요`
                 : '1배는 청산가가 사실상 0원이라 여유가 100%예요'}
           </p>
         </div>
@@ -358,9 +539,10 @@ export function Plan({ params }) {
         <i style={{ width: `${Math.max(room, 2)}%` }} />
       </div>
       <div className="debt-legend mono">
-        <span>진입 {formatPrice(plan.entry, plan.exchange)}</span>
+        <span>매수 {formatPrice(plan.entry, plan.exchange)}</span>
         <span>청산 {plan.liqPrice ? formatPrice(plan.liqPrice, plan.exchange) : '—'}</span>
       </div>
+      <p className="hetje-real">체감 환산 · {plan.real.text}</p>
       <p className="field-label">가격이 이렇게 움직이면</p>
       <RowList rows={plan.scenarios} />
       <p className="plan-note">
@@ -368,28 +550,5 @@ export function Plan({ params }) {
         투자 권유가 아니에요.
       </p>
     </section>
-  )
-}
-
-export function Story({ params, meta }) {
-  const plan = hetjePlan(params)
-  if (!plan.ready) {
-    return <StoryFrame meta={meta} kicker="했제와 그랬제" value="—" sub="시세를 불러오는 중이에요" foot="참고용 생활 계산기" />
-  }
-  return (
-    <StoryFrame
-      meta={meta}
-      kicker={`${plan.name} · ${plan.sideLabel} ${plan.lev}배 · ${plan.grade.label}`}
-      value={formatPercent(plan.rate)}
-      sub={plan.headline}
-      rows={[
-        { label: '등급', value: plan.grade.label },
-        { label: '진입가', value: formatPrice(plan.entry, plan.exchange) },
-        { label: '현재가', value: formatPrice(plan.current, plan.exchange) },
-        { label: '손익', value: formatMoneyShort(plan.pnl, plan.exchange) },
-        ...(plan.rider ? [{ label: '탑승자', value: plan.rider }] : []),
-      ]}
-      foot={messageFor(plan.tier, params.seed)}
-    />
   )
 }

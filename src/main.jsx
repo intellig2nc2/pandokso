@@ -653,17 +653,24 @@ function App() {
     const activeTool = tool
     if (activeTool === 'travel') return
     setSaving(true)
-    flushSync(() => setStory(activeTool === 'body'
-      ? { tool: 'body', city, times, name, now: new Date() }
-      : { tool: activeTool, params: calc[activeTool] }))
     setNotice('')
     try {
-      const { default: html2canvas } = await import('html2canvas')
-      await document.fonts.ready
-      const canvas = await html2canvas(storyRef.current, {
-        backgroundColor: '#0b1020', width: 360, height: 640, scale: 3, logging: false,
-      })
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+      // 08 했제와 그랬제는 카드 전체를 Canvas 2D(1080×1920)로 직접 그린다.
+      const renderStory = calcViews[activeTool]?.renderStoryBlob
+      let blob
+      if (renderStory) {
+        blob = await renderStory(calc[activeTool], series[activeTool])
+      } else {
+        flushSync(() => setStory(activeTool === 'body'
+          ? { tool: 'body', city, times, name, now: new Date() }
+          : { tool: activeTool, params: calc[activeTool] }))
+        const { default: html2canvas } = await import('html2canvas')
+        await document.fonts.ready
+        const canvas = await html2canvas(storyRef.current, {
+          backgroundColor: '#0b1020', width: 360, height: 640, scale: 3, logging: false,
+        })
+        blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+      }
       if (!blob) throw new Error('PNG export failed')
       const fileName = storyFileName(activeTool === 'body' ? city.airport : activeTool)
       const outcome = await tryShareStory(blob, fileName, series[activeTool].name)
@@ -675,8 +682,10 @@ function App() {
         downloadPng(blob, fileName)
         setNotice('스토리 이미지 다운로드를 시작했어요.')
       }
-    } catch {
-      setNotice('이미지를 저장하지 못했어요. 다시 시도해 주세요.')
+    } catch (error) {
+      setNotice(error?.message === 'not-ready'
+        ? '매수·매도 가격을 먼저 채워 주세요.'
+        : '이미지를 저장하지 못했어요. 다시 시도해 주세요.')
     } finally {
       setStory(null)
       setSaving(false)
