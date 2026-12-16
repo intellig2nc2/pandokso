@@ -75,7 +75,7 @@ export function Plan({ params }) {
         <p className="recovery-text">{plan.recovery.text}</p>
       </div>
       <p className="plan-note">
-        17시간 각성 ≈ 혈중알코올 0.05%, 24시간 ≈ 0.10% 수준이라는 소규모 연구를 참고 지표로만 썼어요. 개인차가 커요.
+        17시간 ≈ 혈중알코올 0.05%, 24시간 ≈ 0.10%는 소규모 연구에서 나온 숫자예요. 사람마다 차이가 커요.
       </p>
     </section>
   )

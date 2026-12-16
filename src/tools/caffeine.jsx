@@ -73,7 +73,7 @@ export function Plan({ params }) {
         tone: row.tone,
       }))} />
       <p className="plan-note">
-        +1은 날짜가 바뀐 시각이에요. 흡수와 대사 속도는 사람마다 달라요.
+        +1은 날짜가 바뀐 시각이에요.
       </p>
     </section>
   )

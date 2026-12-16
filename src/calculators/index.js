@@ -28,7 +28,7 @@ export const series = {
     guides: sleepGuides,
   },
   caffeine: {
-    no: '03', name: '카페인 컷오프', icon: '◑', sub: '반감기 5시간 · 마지막 커피 마지노선',
+    no: '03', name: '카페인 컷오프', icon: '◑', sub: '반감기 5시간 · 마지막 커피',
     blurb: '오늘 밤 잠들려면 몇 시까지 마셔야 할까?',
     disclaimer: '반감기 5시간 기준의 생활 계산입니다. 카페인 대사 속도는 사람마다 달라 의학적 진단이 아닙니다.',
     guides: [

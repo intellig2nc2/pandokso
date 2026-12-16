@@ -578,9 +578,6 @@ export function Plan({ params }) {
       <p className="hetje-real">체감 환산 · {plan.real.text}</p>
       <p className="field-label">가격이 이렇게 움직이면</p>
       <RowList rows={plan.scenarios} />
-      <p className="plan-note">
-        가격이 ±5% 움직일 때의 손익은 진입가 대비 단순 배수로 계산했어요. 실제 거래소 청산가는 유지증거금 때문에 조금 더 가까워요.
-      </p>
     </section>
   )
 }
