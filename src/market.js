@@ -1,5 +1,6 @@
 // 거래소 공개 시세. API 키 없이 읽기만 하고, 실패해도 화면은 수동 입력으로 계속 쓸 수 있다.
 const UPBIT = 'https://api.upbit.com'
+const BITHUMB = 'https://api.bithumb.com'
 const BINANCE = 'https://data-api.binance.vision'
 const marketTtl = 6 * 60 * 60 * 1000
 const failTtl = 10 * 60 * 1000
@@ -20,14 +21,49 @@ function httpError(path, status) {
   return new MarketError(`${path} ${status}`, 'http')
 }
 
+export function parseTickerPrice(data) {
+  const row = Array.isArray(data) ? data[0] : data
+  const price = Number(row?.trade_price)
+  return Number.isFinite(price) && price > 0 ? price : null
+}
+
 export async function fetchUpbitPrice(symbol, signal) {
   const res = await fetch(`${UPBIT}/v1/ticker?markets=KRW-${encodeURIComponent(symbol)}`, { signal })
   if (res.status === 404) return null
   if (!res.ok) throw httpError('업비트', res.status)
-  const data = await res.json()
-  const row = Array.isArray(data) ? data[0] : null
-  const price = Number(row?.trade_price)
-  return Number.isFinite(price) && price > 0 ? price : null
+  return parseTickerPrice(await res.json())
+}
+
+// 빗썸 v1 시세는 업비트와 응답 모양(trade_price)이 같아 같은 파서를 쓴다.
+export async function fetchBithumbPrice(symbol, signal) {
+  const res = await fetch(`${BITHUMB}/v1/ticker?markets=KRW-${encodeURIComponent(symbol)}`, { signal })
+  if (res.status === 404) return null
+  if (!res.ok) throw httpError('빗썸', res.status)
+  return parseTickerPrice(await res.json())
+}
+
+// 업비트 KRW 시세가 요청 한도·오류·미상장으로 비면 빗썸 KRW 시세로 대신 채운다.
+// 어디서 받았는지(source) 함께 돌려줘 화면에서 출처를 밝힌다.
+export async function fetchKrwPrice(symbol, signal) {
+  let firstError = null
+  try {
+    const price = await fetchUpbitPrice(symbol, signal)
+    if (price) return { price, source: 'upbit' }
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    firstError = error
+  }
+  try {
+    const price = await fetchBithumbPrice(symbol, signal)
+    if (price) return { price, source: 'bithumb' }
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    if (error?.code === 'rate' || firstError?.code === 'rate') throw new MarketError('시세 요청 한도', 'rate')
+    throw firstError ?? error
+  }
+  // 업비트가 막혔는데 빗썸에도 없으면, 원래 오류(한도 등)를 그대로 알린다.
+  if (firstError) throw firstError
+  return { price: 0, source: 'none' }
 }
 
 export async function fetchBinancePrice(symbol, signal) {
@@ -40,20 +76,36 @@ export async function fetchBinancePrice(symbol, signal) {
   return Number.isFinite(price) && price > 0 ? price : null
 }
 
-// 한글 종목명 검색을 넓히려고 업비트 KRW 목록을 한 번만 받아 둔다.
-// 요청이 막히면 기본 목록만으로 검색하고, 10분 동안은 다시 시도하지 않는다.
-export async function fetchUpbitMarkets(signal) {
+export function parseMarkets(data) {
+  if (!Array.isArray(data)) return []
+  return data
+    .filter((item) => String(item?.market ?? '').startsWith('KRW-'))
+    .map((item) => ({ symbol: String(item.market).slice(4), ko: item.korean_name, en: item.english_name }))
+}
+
+async function fetchMarketList(host, label, signal) {
+  const res = await fetch(`${host}/v1/market/all?isDetails=false`, { signal })
+  if (!res.ok) throw httpError(label, res.status)
+  const list = parseMarkets(await res.json())
+  if (!list.length) throw new Error(`${label} 목록이 비었어요`)
+  return list
+}
+
+// 한글 종목명 검색을 넓히려고 KRW 목록을 한 번만 받아 둔다.
+// 업비트가 막히면 빗썸 목록으로 대신하고, 둘 다 실패하면 기본 목록만으로 검색한다.
+export async function fetchKrwMarkets(signal) {
   if (marketCache.list.length && Date.now() - marketCache.at < marketTtl) return marketCache.list
   if (marketCache.failedAt && Date.now() - marketCache.failedAt < failTtl) return []
   if (marketCache.pending) return marketCache.pending
   const pending = (async () => {
-    const res = await fetch(`${UPBIT}/v1/market/all?isDetails=false`, { signal })
-    if (!res.ok) throw httpError('업비트 종목', res.status)
-    const data = await res.json()
-    if (!Array.isArray(data)) throw new Error('업비트 종목 목록이 비었어요')
-    const list = data
-      .filter((item) => String(item.market).startsWith('KRW-'))
-      .map((item) => ({ symbol: String(item.market).slice(4), ko: item.korean_name, en: item.english_name }))
+    let list = []
+    try {
+      list = await fetchMarketList(UPBIT, '업비트 종목', signal)
+    } catch (error) {
+      if (error?.name === 'AbortError') throw error
+      list = await fetchMarketList(BITHUMB, '빗썸 종목', signal).catch(() => [])
+    }
+    if (!list.length) throw new Error('KRW 종목 목록이 비었어요')
     marketCache = { at: Date.now(), list, pending: null, failedAt: 0 }
     return list
   })().catch(() => {
@@ -64,6 +116,9 @@ export async function fetchUpbitMarkets(signal) {
   marketCache.pending = pending
   return pending
 }
+
+// 이전 이름을 쓰는 화면이 있어도 그대로 동작하게 남겨 둔다.
+export const fetchUpbitMarkets = fetchKrwMarkets
 
 // ── 일봉 ────────────────────────────────────────────────
 // 매수일~매도일 종가를 거래소 공개 캔들 API에서 받아 온다.
@@ -94,7 +149,6 @@ function tidyCandles(list) {
 }
 
 // 업비트·빗썸은 공개 일봉 API 모양이 같아 같은 함수로 읽는다.
-const BITHUMB = 'https://api.bithumb.com'
 
 async function fetchKrwCandles(host, label, symbol, from, to, signal) {
   const ask = async (endDate, count) => {
@@ -182,8 +236,10 @@ export async function fetchCandles(market, symbol, from, to, signal) {
   return { list, source: list.length ? 'bithumb' : 'none' }
 }
 
-export function priceSourceLabel(market) {
-  return market === 'binance' ? '바이낸스 USDT' : '업비트 KRW'
+export function priceSourceLabel(market, source = '') {
+  if (market === 'binance') return '바이낸스 USDT'
+  if (source === 'bithumb') return '빗썸 KRW 대체'
+  return '업비트 KRW'
 }
 
 export function kstClock(date) {

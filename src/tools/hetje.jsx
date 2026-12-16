@@ -4,7 +4,7 @@ import {
   formatMoneyExact, formatMoneyTick, formatMoneyTickUnit, formatPercent, formatPrice, hetjeChart, hetjePlan, leverageOptions,
   maxLeverage, messageFor, quickCoins, rememberCandles, searchCoins, todayISO,
 } from '../calculators/hetje.js'
-import { fetchBinancePrice, fetchCandles, fetchUpbitMarkets, fetchUpbitPrice, kstClock, priceSourceLabel } from '../market.js'
+import { fetchBinancePrice, fetchCandles, fetchKrwMarkets, fetchKrwPrice, kstClock, priceSourceLabel } from '../market.js'
 import { badgeFor, hexClipPath } from '../assets/badges/index.js'
 import { renderStoryBlob } from './hetjeStory.js'
 import { NumberField } from '../ui/fields.jsx'
@@ -15,7 +15,7 @@ export { renderStoryBlob }
 // 30초에 한 번 다시 읽되, 거래소가 요청 한도(429)로 막으면 2분 쉰 뒤에 다시 시도한다.
 // 실패해도 수동 입력으로 계속 계산할 수 있다.
 function useLivePrice(market, coin, onLive) {
-  const [state, setState] = useState({ status: 'idle', value: 0, at: 0, code: '' })
+  const [state, setState] = useState({ status: 'idle', value: 0, at: 0, code: '', source: '' })
   const [tick, setTick] = useState(0)
   const liveRef = useRef(onLive)
   const sentRef = useRef('')
@@ -31,19 +31,27 @@ function useLivePrice(market, coin, onLive) {
     let alive = true
     const controller = new AbortController()
     // 종목·마켓을 바꾸면 이전 시세를 지우고 새로 읽는다.
-    setState({ status: 'loading', value: 0, at: 0, code: '' })
+    setState({ status: 'loading', value: 0, at: 0, code: '', source: '' })
     const load = async () => {
       if (Date.now() < cooldownRef.current) return
       try {
-        const value = market === 'binance'
-          ? await fetchBinancePrice(coin, controller.signal)
-          : await fetchUpbitPrice(coin, controller.signal)
+        let value = 0
+        let source = ''
+        if (market === 'binance') {
+          value = await fetchBinancePrice(coin, controller.signal)
+          source = value ? 'binance' : ''
+        } else {
+          // 업비트가 요청 한도에 걸리면 빗썸 KRW 시세로 대신 받아 온다.
+          const ticker = await fetchKrwPrice(coin, controller.signal)
+          value = ticker.price
+          source = ticker.source
+        }
         if (!alive) return
         if (!value) {
-          setState({ status: 'missing', value: 0, at: Date.now(), code: '' })
+          setState({ status: 'missing', value: 0, at: Date.now(), code: '', source: '' })
           return
         }
-        setState({ status: 'ok', value, at: Date.now(), code: '' })
+        setState({ status: 'ok', value, at: Date.now(), code: '', source })
         cooldownRef.current = 0
         const text = String(value)
         if (text !== sentRef.current) {
@@ -53,7 +61,7 @@ function useLivePrice(market, coin, onLive) {
       } catch (error) {
         if (!alive || error?.name === 'AbortError') return
         if (error?.code === 'rate') cooldownRef.current = Date.now() + 120_000
-        setState({ status: 'error', value: 0, at: Date.now(), code: error?.code ?? '' })
+        setState({ status: 'error', value: 0, at: Date.now(), code: error?.code ?? '', source: '' })
       }
     }
     load()
@@ -190,7 +198,7 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
     if (params.market !== 'upbit' || marketsAsked.current || !query.trim()) return undefined
     marketsAsked.current = true
     let alive = true
-    fetchUpbitMarkets()
+    fetchKrwMarkets()
       .then((list) => { if (alive) setMarkets(list) })
       .catch(() => { if (alive) setMarkets([]) })
     return () => { alive = false }
@@ -319,19 +327,21 @@ export function Inputs({ params, onChange, onPick, onBlur }) {
           </svg>
         </button>
         <small className="mono">
-          {price.status === 'ok' ? `${kstClock(new Date(price.at))} 기준` : priceSourceLabel(params.market)}
+          {price.status === 'ok'
+            ? `${kstClock(new Date(price.at))} 기준${price.source === 'bithumb' ? ' · 빗썸 대체' : ''}`
+            : priceSourceLabel(params.market)}
         </small>
       </div>
       {price.status === 'error' ? (
         <p className="price-hint">
           {price.code === 'rate'
-            ? '거래소가 잠시 요청을 제한했어요. 2분 뒤 다시 시도하고, 급하면 현재가를 직접 넣어 주세요.'
+            ? '업비트·빗썸 모두 잠시 요청을 제한했어요. 2분 뒤 다시 시도하고, 급하면 현재가를 직접 넣어 주세요.'
             : '시세를 못 받았어요. 새로고침하거나 현재가를 직접 넣어 주세요.'}
         </p>
       ) : null}
       {price.status === 'missing' ? (
         <p className="price-hint">
-          이 종목은 {params.market === 'binance' ? '바이낸스 USDT' : '업비트 KRW'} 마켓에 없어요.
+          이 종목은 {params.market === 'binance' ? '바이낸스 USDT' : '업비트·빗썸 KRW'} 마켓에 없어요.
           다른 거래소를 고르거나 현재가를 직접 넣어 주세요.
         </p>
       ) : null}
