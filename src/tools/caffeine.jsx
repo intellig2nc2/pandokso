@@ -35,7 +35,7 @@ export function Result({ params }) {
   const overMinutes = Math.max(0, Math.round(plan.cutoffHours * 60 - plan.elapsed))
   return (
     <Readout
-      tag="카페인 컷오프" badge="T½ 5H"
+      no="03"
       kicker={`오늘 마지노선 · 잔류 ${plan.limit.mg}mg 이하`}
       value={plan.cutoff}
       valueNote={`취침 ${plan.bed} · ${plan.drink.name} ${plan.cups}잔 ${plan.dose}mg`}
@@ -49,7 +49,6 @@ export function Result({ params }) {
         { label: '잔류 25mg 마지노선', value: plan.cutoff25 },
       ]}
       verdict={plan.verdict}
-      stamp={{ label: 'CUTOFF', value: '03' }}
     />
   )
 }
@@ -74,7 +73,7 @@ export function Plan({ params }) {
         tone: row.tone,
       }))} />
       <p className="plan-note">
-        반감기 5시간(사람에 따라 2~10시간) 기준이에요. 흡수와 대사 속도는 개인차가 크고, +1은 날짜가 바뀐 시각입니다.
+        +1은 날짜가 바뀐 시각이에요. 흡수와 대사 속도는 사람마다 달라요.
       </p>
     </section>
   )

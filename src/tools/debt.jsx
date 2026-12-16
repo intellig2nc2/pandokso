@@ -25,7 +25,7 @@ export function Result({ params }) {
   const plan = sleepDebtPlan(params)
   return (
     <Readout
-      tag="수면 빚 계산기" badge="DEBT"
+      no="05"
       kicker="이번 주 누적 수면 빚"
       value={describeHours(plan.debt)}
       valueNote={`적정 ${plan.ideal}시간 · 평일 ${plan.weekday}시간 × ${plan.weekdays}일`}
@@ -37,7 +37,6 @@ export function Result({ params }) {
         { label: '상환 후 남은 빚', value: describeHours(plan.remaining), tone: plan.grade.level },
       ]}
       verdict={plan.grade}
-      stamp={{ label: 'DEBT', value: '05' }}
     />
   )
 }
@@ -72,7 +71,7 @@ export function Plan({ params }) {
       </div>
       <RowList rows={[{ key: 'plan', when: `${plan.plan.days}일`, label: '하루 30~45분씩', text: ` ${plan.plan.text}` }]} />
       <p className="plan-note">
-        평일 부족분을 단순 합산한 값이에요. 주말 보충은 하루 2시간까지만 반영하고, 그 이상 늘리면 월요일 리듬이 밀립니다.
+        주말 보충은 하루 2시간까지만 반영했어요. 그 이상 늘리면 월요일 리듬이 밀립니다.
       </p>
     </section>
   )

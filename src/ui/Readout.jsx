@@ -1,15 +1,16 @@
 import React from 'react'
-import { Barcode } from './Barcode.jsx'
 
+// 03~07 단편의 판독지. 항공권(01·02)과 달리 절취선·바코드·도장을 쓰지 않고,
+// 큰 결과값 하나와 얇은 구분선으로만 읽히게 한다.
 export function Readout({
-  tag, badge, kicker, value, range, valueNote, sub, rows = [], verdict, stamp, children,
+  no, kicker, value, range, valueNote, sub, rows = [], verdict, children,
 }) {
   return (
-    <div className="ticket readout">
-      <div className="ticket-head">
-        <span><i className="signal" aria-hidden="true" /> {tag}</span>
-        <span className="mono badge">{badge}</span>
-      </div>
+    <article className="readout">
+      <header className="readout-head">
+        <p className="readout-tag">판독 결과</p>
+        <span className="readout-no mono" aria-hidden="true">{no}</span>
+      </header>
       <div className="readout-hero">
         <p className="readout-kicker">{kicker}</p>
         <p className={`readout-value${range ? ' range' : ''}`}>{value}</p>
@@ -27,22 +28,15 @@ export function Readout({
         </dl>
       )}
       {children}
-      <div className="ticket-stub readout-foot">
-        <div className="readout-verdict">
-          <span className={`pill ${verdict.level}`}>{verdict.label}</span>
-          <p>{verdict.text}</p>
-        </div>
-        <div className="stamp" aria-hidden="true">
-          <span>{stamp.label}</span>
-          <strong>{stamp.value}</strong>
-          <span>✦</span>
-        </div>
+      <div className="readout-verdict">
+        <span className={`pill ${verdict.level}`}>{verdict.label}</span>
+        <p>{verdict.text}</p>
       </div>
-      <div className="ticket-foot">
-        <Barcode />
-        <span className="mono">@sukkuppi</span>
-      </div>
-    </div>
+      <footer className="readout-foot mono">
+        <span>판독소 · pandokso.pages.dev</span>
+        <span>@sukkuppi</span>
+      </footer>
+    </article>
   )
 }
 

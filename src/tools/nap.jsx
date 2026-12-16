@@ -26,7 +26,7 @@ export function Result({ params }) {
   const plan = napPlan(params)
   return (
     <Readout
-      tag="낮잠 골든타임" badge="NAP"
+      no="04"
       kicker="추천 기상 시각 · 입면 5분 포함"
       value={plan.wake}
       valueNote={`${plan.start}에 눕고 ${describeMinutes(plan.total)} 뒤 · 실제 수면 ${describeMinutes(plan.mode.minutes)}`}
@@ -38,7 +38,6 @@ export function Result({ params }) {
         { label: '수면 관성 위험', value: plan.risk.label, tone: plan.risk.level },
       ]}
       verdict={plan.risk}
-      stamp={{ label: 'NAP', value: '04' }}
     />
   )
 }
@@ -72,7 +71,7 @@ export function Plan({ params }) {
         key: row.label, when: row.label, text: row.text, mark: row.level === 'safe' ? 'OK' : '주의', tone: row.level,
       }))} />
       <p className="plan-note">
-        수면 단계는 한 사이클을 가정한 참고 값이에요. 실제로는 알람을 못 듣고 깊은 잠에서 깨면 관성이 더 오래 갈 수 있습니다.
+        알람을 못 듣고 깊은 잠에서 한참 뒤에 깨면 관성이 더 오래 갈 수 있어요.
       </p>
     </section>
   )

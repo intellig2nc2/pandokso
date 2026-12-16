@@ -32,7 +32,7 @@ export function Result({ params }) {
   }
   return (
     <Readout
-      tag="교대·야간 적응" badge="NIGHT"
+      no="07"
       kicker="추천 낮 수면 골든 블록"
       value={plan.golden} range
       valueNote={`퇴근 ${plan.end} + 통근 ${plan.commute}분 → 귀가 ${plan.home}`}
@@ -44,7 +44,6 @@ export function Result({ params }) {
         { label: '복귀 예상', value: `약 ${plan.adaptationDays}일` },
       ]}
       verdict={loadVerdict(plan)}
-      stamp={{ label: 'NIGHT', value: '07' }}
     />
   )
 }

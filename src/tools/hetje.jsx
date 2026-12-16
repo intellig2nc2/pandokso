@@ -579,8 +579,7 @@ export function Plan({ params }) {
       <p className="field-label">가격이 이렇게 움직이면</p>
       <RowList rows={plan.scenarios} />
       <p className="plan-note">
-        유지증거금·수수료·펀딩비·슬리피지를 뺀 단순 계산이에요. 실제 거래소의 청산가는 조금 더 가까울 수 있습니다.
-        투자 권유가 아니에요.
+        가격이 ±5% 움직일 때의 손익은 진입가 대비 단순 배수로 계산했어요. 실제 거래소 청산가는 유지증거금 때문에 조금 더 가까워요.
       </p>
     </section>
   )

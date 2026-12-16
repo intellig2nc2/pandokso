@@ -33,7 +33,7 @@ export function Result({ params }) {
   }
   return (
     <Readout
-      tag="밤샘 생존 계산기" badge="AWAKE"
+      no="06"
       kicker="총 각성 시간"
       value={plan.totalText}
       valueNote={`기상 ${plan.rise} → ${plan.dueLabel} ${plan.due}`}
@@ -45,7 +45,6 @@ export function Result({ params }) {
         { label: '판정', value: plan.rating.label, tone: plan.rating.level },
       ]}
       verdict={plan.rating}
-      stamp={{ label: 'AWAKE', value: '06' }}
     />
   )
 }
@@ -76,8 +75,7 @@ export function Plan({ params }) {
         <p className="recovery-text">{plan.recovery.text}</p>
       </div>
       <p className="plan-note">
-        17시간 각성 ≈ 혈중알코올 0.05%, 24시간 ≈ 0.10% 수준이라는 소규모 연구를 참고 지표로만 썼어요.
-        개인차가 크고, 운전·기계 조작은 어떤 경우에도 피하세요.
+        17시간 각성 ≈ 혈중알코올 0.05%, 24시간 ≈ 0.10% 수준이라는 소규모 연구를 참고 지표로만 썼어요. 개인차가 커요.
       </p>
     </section>
   )

@@ -382,7 +382,7 @@ function CalcPage({ tool, view, params, onChange, onPick, onBlur, onSaveStory, o
   return (
     <>
       <section className="hero" aria-labelledby="page-title" data-enter>
-        <p className="hero-kicker mono">{meta.kicker}</p>
+        <p className="hero-series"><span className="mono">{meta.no}</span> 단편</p>
         <h1 id="page-title">{meta.name}</h1>
         <p>{meta.blurb}</p>
       </section>
@@ -745,13 +745,17 @@ function App() {
             <span className="brand-mark" aria-hidden="true">{series[tool].no === '01' ? '✈' : series[tool].icon}</span>
             <span className="brand-name">{series[tool].name}</span>
           </div>
-          <span className="mono header-code">{series[tool].code[0]} <span aria-hidden="true">{series[tool].code[1]}</span> {series[tool].code[2]}</span>
+          {series[tool].code ? (
+            <span className="mono header-code">
+              {series[tool].code[0]} <span aria-hidden="true">{series[tool].code[1]}</span> {series[tool].code[2]}
+            </span>
+          ) : null}
         </header>
         <main id="main">
           {tool === 'travel' && (
             <>
               <section className="hero" aria-labelledby="page-title" data-enter>
-                <p className="hero-kicker mono">TRAVEL · JET LAG</p>
+                <p className="hero-series"><span className="mono">02</span> 단편</p>
                 <h1 id="page-title">여행 시차 준비</h1>
                 <p>가고 싶은 도시의 현지 리듬을 한국 시간으로 미리 맞춰 보세요.</p>
               </section>
@@ -785,6 +789,7 @@ function App() {
           {tool === 'body' && (
             <>
               <section className="hero" aria-labelledby="page-title" data-enter>
+                <p className="hero-series"><span className="mono">01</span> 단편</p>
                 <h1 id="page-title">수면시차 계산기</h1>
                 <p>내 몸은 지금 어느 시간대에 있을까?</p>
               </section>
