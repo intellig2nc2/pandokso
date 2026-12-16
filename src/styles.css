@@ -1171,6 +1171,15 @@ dialog button:hover:not(:disabled) { background: #7cead0; }
   .city-chip span { font-size: 8.5px; }
 }
 
+/* 320px대: 08 카드의 큰 수익률 + 배지 여백이 폭을 밀어내지 않게 줄인다. */
+@media (max-width: 359px) {
+  .hetje-head { padding-right: 74px; }
+  .hetje-badge { width: 68px; }
+  .hetje-badge img { width: 68px; height: 68px; }
+  .hetje-rate { font-size: 30px; }
+  .hetje-rate.long { font-size: 24px; }
+}
+
 /* ── 데스크톱: 고정 사이드바 + 한 단 본문 ── */
 @media (min-width: 960px) {
   .app-shell {
