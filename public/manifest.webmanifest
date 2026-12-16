@@ -1,0 +1,14 @@
+{
+  "name": "판독소 (Pandokso)",
+  "short_name": "판독소",
+  "description": "수면시차 계산기부터 카페인·낮잠·수면 빚·밤샘·교대 야간, 코인 롱·숏 손익까지 단편 시리즈 8종 생활 계산기.",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "any", "type": "image/png", "purpose": "any" }
+  ]
+}

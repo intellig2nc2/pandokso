@@ -389,7 +389,7 @@ function CalcPage({ tool, view, params, onChange, onPick, onBlur, onSaveStory, o
 
       <Inputs params={params} onChange={onChange} onPick={onPick} onBlur={onBlur} />
 
-      <section className="result" aria-label={`${meta.name} 결과`}>
+      <section className="result" data-tool={tool} aria-label={`${meta.name} 결과`}>
         <Result params={params} onPick={onPick} />
         <div className="actions">
           <button className="save" type="button" disabled={saving} onClick={onSaveStory}>
@@ -470,6 +470,25 @@ function App() {
       if (event.key === 'Escape') {
         setNavOpen(false)
         menuRef.current?.focus()
+        return
+      }
+      // 메뉴가 열려 있으면 Tab 초점이 드로어 안에서만 돌게 한다.
+      if (event.key === 'Tab') {
+        const nodes = [...(navRef.current?.querySelectorAll('button:not(:disabled), a[href], input, select') ?? [])]
+        if (!nodes.length) return
+        const first = nodes[0]
+        const last = nodes[nodes.length - 1]
+        const active = document.activeElement
+        if (!navRef.current.contains(active)) {
+          event.preventDefault()
+          ;(event.shiftKey ? last : first).focus()
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault()
+          first.focus()
+        }
       }
     }
     const previous = document.body.style.overflow
@@ -488,7 +507,12 @@ function App() {
   }, [navOpen])
 
   useEffect(() => {
-    document.title = `${series[tool].name} · 판독소`
+    const meta = series[tool]
+    document.title = `${meta.name} · 판독소`
+    const description = `${meta.name} — ${meta.blurb} 판독소(Pandokso) 단편 시리즈 ${meta.no}.`
+    document.querySelector('meta[name="description"]')?.setAttribute('content', description)
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', `${meta.name} · 판독소`)
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', description)
   }, [tool])
 
   function queryFor(next = {}) {
@@ -657,7 +681,6 @@ function App() {
   async function saveStory() {
     if (saving) return
     const activeTool = tool
-    if (activeTool === 'travel') return
     setSaving(true)
     setNotice('')
     try {
@@ -669,7 +692,9 @@ function App() {
       } else {
         flushSync(() => setStory(activeTool === 'body'
           ? { tool: 'body', city, times, name, now: new Date() }
-          : { tool: activeTool, params: calc[activeTool] }))
+          : activeTool === 'travel'
+            ? { tool: 'travel', plan, travel, now: new Date() }
+            : { tool: activeTool, params: calc[activeTool] }))
         const { default: html2canvas } = await import('html2canvas')
         await document.fonts.ready
         const canvas = await html2canvas(storyRef.current, {
@@ -679,7 +704,7 @@ function App() {
       }
       if (!blob) throw new Error('PNG export failed')
       const fileName = storyFileName(activeTool === 'body' ? city.airport : activeTool)
-      const outcome = renderStory && !isMobileDevice()
+      const outcome = renderStory && activeTool !== 'travel' && !isMobileDevice()
         ? 'unsupported'
         : await tryShareStory(blob, fileName, series[activeTool].name)
       if (outcome === 'shared') {
@@ -702,6 +727,7 @@ function App() {
 
   return (
     <div className={`app-shell${navOpen ? ' nav-open' : ''}`}>
+      <a className="skip-link" href="#main">본문으로 바로 가기</a>
       <Sidebar
         tool={tool} open={navOpen} navRef={navRef} closeRef={closeRef}
         onSelectTool={selectTool} onGuide={goGuide} onClose={closeNav}
@@ -716,7 +742,7 @@ function App() {
             <span aria-hidden="true">☰</span><span className="sr-only">메뉴 열기</span>
           </button>
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true">✈</span>
+            <span className="brand-mark" aria-hidden="true">{series[tool].no === '01' ? '✈' : series[tool].icon}</span>
             <span className="brand-name">{series[tool].name}</span>
           </div>
           <span className="mono header-code">{series[tool].code[0]} <span aria-hidden="true">{series[tool].code[1]}</span> {series[tool].code[2]}</span>
@@ -739,7 +765,11 @@ function App() {
                 {plan
                   ? <TravelPass plan={plan} travel={travel} now={now} />
                   : <p className="empty-ticket" role="status">수면 시간을 계산할 수 있도록 취침과 기상 시각을 다르게 입력해 주세요.</p>}
-                <div className="actions single">
+                <div className="actions">
+                  <button className="save" type="button" disabled={saving || !plan} onClick={saveStory}>
+                    <span aria-hidden="true">{storyShareable ? '⇧' : '⇩'}</span>
+                    {saving ? '이미지 만드는 중…' : storyShareable ? '스토리 공유 · 저장' : '스토리 PNG 저장'}
+                  </button>
                   <button className="share" type="button" onClick={copyLink}>
                     <span aria-hidden="true">↗</span> 링크 복사
                   </button>
@@ -826,10 +856,16 @@ function App() {
         </footer>
       </div>
 
-      <dialog ref={privacyRef} aria-labelledby="privacy-title">
-        <h2 id="privacy-title">개인정보처리방침</h2>
-        <p>입력값은 브라우저에서 계산하며, 앱이 입력값을 별도 서버에 전송하거나 저장하지 않습니다. 바꾼 시각과 탑승자 이름·수면주기, 선택한 도시는 브라우저의 현재 주소와 복사한 공유 링크의 URL 파라미터에 남습니다.</p>
-        <p>공유 링크를 받은 사람은 시각과 탑승자 이름을 볼 수 있습니다. 해당 주소를 열면 파라미터가 호스팅 서버에 전달될 수 있습니다. 스토리 이미지는 브라우저에서 만들어 기기에 저장하거나, 직접 고른 앱으로만 공유됩니다.</p>
+      <dialog
+        ref={privacyRef} aria-labelledby="privacy-title"
+        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}
+      >
+        <h2 id="privacy-title">판독소 개인정보처리방침</h2>
+        <p className="privacy-date mono">최종 수정 2026.12.16</p>
+        <p><strong>판독소(Pandokso)</strong>는 회원가입·로그인 없이 브라우저에서 바로 쓰는 생활 계산기 모음입니다. 입력값은 브라우저 안에서만 계산하며, 판독소가 운영하는 서버에 저장하거나 전송하지 않습니다.</p>
+        <p>바꾼 취침·기상 시각과 수면주기, 탑승자 이름, 여행 도시, 계산기 입력값은 현재 주소와 복사한 공유 링크의 URL 파라미터에 남습니다. 공유 링크를 받은 사람은 이 값을 볼 수 있고, 해당 주소를 열면 파라미터가 정적 호스팅(Cloudflare Pages)의 접속 기록에 남을 수 있습니다.</p>
+        <p>08 했제와 그랬제는 현재가와 일봉을 받기 위해 업비트·빗썸·바이낸스의 공개 시세 API를 브라우저에서 직접 호출합니다. 이때 종목 티커만 전달하며 이름이나 투자 원금은 거래소로 보내지 않습니다. 판독소는 광고·분석용 쿠키를 사용하지 않습니다.</p>
+        <p>스토리 이미지는 브라우저에서 만들어 기기에 저장하거나, 직접 고른 앱으로만 공유됩니다.</p>
         <form method="dialog"><button type="submit">닫기</button></form>
       </dialog>
 
@@ -844,6 +880,16 @@ function App() {
               </div>
               <BoardingPass {...story} />
               <div className="story-route mono">ICN <span aria-hidden="true">→</span> {story.city.airport}</div>
+            </>
+          ) : story.tool === 'travel' ? (
+            <>
+              <div className="story-brand"><span aria-hidden="true">✈</span> 판독소</div>
+              <div className="story-intro">
+                <p>가고 싶은 도시의 현지 리듬을 미리 맞춰 보세요.</p>
+                <strong>여행 시차 준비</strong>
+              </div>
+              <TravelPass plan={story.plan} travel={story.travel} now={story.now} />
+              <div className="story-route mono">ICN <span aria-hidden="true">→</span> {story.plan.city.airport}</div>
             </>
           ) : (
             (() => {
